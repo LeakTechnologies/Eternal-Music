@@ -24,6 +24,7 @@ monotonic Linux build code so package ordering stays correct.
 | Date | Commit | Platform | Previous | New | Scope | Validation |
 |---|---|---|---|---|---|---|
 | 2026-12-30 | `ce28b98` | android | baseline | `0.1.300` (301) | Public snapshot baseline for the shared phone/TV APK track. | Source baseline recorded; no new build produced by this record. |
+| 2026-12-30 | `f9085ae` | android | `0.1.300` (301) | `0.1.301` (302) | Signed GitHub Releases update path, partial-date Fresh Releases, dependency/CI alignment. | CI green on `f9085ae`; signed release acceptance pending. |
 | 2026-12-30 | `ce28b98` | windows | baseline | `0.1.96` (96) | Public snapshot baseline for the Windows desktop track. | Source baseline recorded; no new build produced by this record. |
 | 2026-12-30 | `ce28b98` | android-wear | baseline | `0.1.0` (1) | Public snapshot baseline for the Wear development module. | Source baseline recorded; module is not yet released. |
 | 2026-12-30 | `ce28b98` | linux-rpm | pending | pending | No packaged RPM exists in the public tree yet; baseline remains to be recorded from the owner's existing package. | Not applicable until the baseline is supplied. |

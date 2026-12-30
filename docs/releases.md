@@ -43,9 +43,12 @@ artifacts only.
 
 The Windows installer and executable are signed with the imported Authenticode
 certificate; the workflow verifies `Get-AuthenticodeSignature` before upload
-and rejects missing signing secrets. `scripts/build-windows-release.ps1` still
-accepts an unsigned local build when `-SigningThumbprint` is omitted; that path
-is for local development and must not be published.
+and rejects missing signing secrets. The Windows job is enabled only when the
+repository variable `WINDOWS_SIGNING_ENABLED` is `true`; until a trusted
+Authenticode certificate is provisioned, releases publish the Android track
+only. `scripts/build-windows-release.ps1` still accepts an unsigned local build
+when `-SigningThumbprint` is omitted; that path is for local development and
+must not be published.
 
 ## Signing and environment setup
 

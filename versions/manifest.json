@@ -4,8 +4,8 @@
   "platforms": {
     "android": {
       "display": "Android phone and TV",
-      "version": "0.1.300",
-      "build": 301,
+      "version": "0.1.301",
+      "build": 302,
       "status": "current",
       "version_source": "android/app/build.gradle.kts",
       "notes": "Android phone and TV share one APK track (OD-046)."

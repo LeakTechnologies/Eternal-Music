@@ -31,8 +31,8 @@ function Get-ArtifactSpec([string]$PlatformName) {
         }
         'windows' {
             @(
-                @{ Kind = 'installer'; File = "Eternal-$($p.version)-windows-x64-setup.exe"; MinOs = 'Windows 10 x64'; Required = $true }
-                @{ Kind = 'portable'; File = "Eternal-$($p.version)-windows-x64.zip"; MinOs = 'Windows 10 x64'; Required = $true }
+                @{ Kind = 'installer'; File = "Eternal-$($p.version)-windows-x64-setup.exe"; MinOs = 'Windows 10 x64'; Required = $false }
+                @{ Kind = 'portable'; File = "Eternal-$($p.version)-windows-x64.zip"; MinOs = 'Windows 10 x64'; Required = $false }
             )
         }
         'android-wear' {
@@ -94,7 +94,7 @@ foreach ($name in @('android', 'windows', 'android-wear', 'linux-rpm', 'macos'))
     }
 }
 
-foreach ($required in @('android', 'windows')) {
+foreach ($required in @('android')) {
     if (-not $platformEntries.Contains($required)) {
         throw "Release manifest is missing required platform '$required'."
     }
@@ -122,7 +122,11 @@ $notes.Add('| Platform | Version (build) | Artifact | Download |')
 $notes.Add('|---|---|---|---|')
 foreach ($row in $tableRows) { $notes.Add($row) }
 $notes.Add('')
-$notes.Add('Windows builds are code-signed. Android builds use the release signing key, not the debug key.')
+if ($platformEntries.Contains('windows')) {
+    $notes.Add('Windows builds are code-signed. Android builds use the release signing key, not the debug key.')
+} else {
+    $notes.Add('Android builds use the release signing key, not the debug key. The Windows signed installer track is not included in this release.')
+}
 $notes.Add('Verify downloads against the adjacent `.sha256` files and the signed `eternal.json.sig` manifest signature before installing.')
 $notesText = ($notes -join "`n") + "`n"
 [System.IO.File]::WriteAllText((Join-Path $OutputDir 'release-notes.md'), $notesText, $utf8)
