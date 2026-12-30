@@ -13,7 +13,7 @@ path = "src/bin/library-shadow.rs"
 [dependencies]
 anyhow.workspace = true
 eternal-core = { path = "../eternal-core" }
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 eternal-sync = { path = "../eternal-sync" }
 uuid = { version = "1", features = ["v7"] }
 serde.workspace = true
