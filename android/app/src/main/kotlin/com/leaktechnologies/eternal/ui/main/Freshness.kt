@@ -6,6 +6,7 @@ import com.leaktechnologies.eternal.data.RecentPlayStore
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 
 const val NEW_ADDITION_DAYS = 14L
@@ -18,11 +19,25 @@ private fun parseTimeMs(value: String?): Long? {
     .getOrNull()
 }
 
-private fun parseFullDate(value: String?): LocalDate? {
-  if (value.isNullOrBlank()) return null
-  val trimmed = value.trim()
-  if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(trimmed)) return null
-  return runCatching { LocalDate.parse(trimmed) }.getOrNull()
+internal fun effectiveReleaseDate(releaseDate: String?, year: Int?): String? {
+  val candidate = releaseDate?.trim().orEmpty()
+  val validCandidate = candidate.isNotEmpty() && runCatching {
+    val parts = candidate.split('-')
+    when {
+      parts.size == 3 && parts[0].length == 4 && parts[1].length == 2 && parts[2].length == 2 -> {
+        LocalDate.parse(candidate)
+        true
+      }
+      parts.size == 2 && parts[0].length == 4 && parts[1].length == 2 -> {
+        YearMonth.parse(candidate)
+        true
+      }
+      parts.size == 1 && parts[0].length == 4 -> parts[0].toInt() in 1000..9999
+      else -> false
+    }
+  }.getOrDefault(false)
+  if (validCandidate) return candidate
+  return year?.takeIf { it in 1000..9999 }?.toString()
 }
 
 internal fun isNewAddition(dateAdded: String?, nowMs: Long = System.currentTimeMillis()): Boolean {
@@ -31,11 +46,39 @@ internal fun isNewAddition(dateAdded: String?, nowMs: Long = System.currentTimeM
   return added >= nowMs - span && added <= nowMs
 }
 
-internal fun isNewRelease(releaseDate: String?, nowMs: Long = System.currentTimeMillis()): Boolean {
-  val released = parseFullDate(releaseDate) ?: return false
+internal fun isNewRelease(
+  releaseDate: String?,
+  nowMs: Long = System.currentTimeMillis(),
+): Boolean = isNewReleaseFor(releaseDate, null, nowMs)
+
+internal fun isNewReleaseFor(
+  releaseDate: String?,
+  year: Int?,
+  nowMs: Long = System.currentTimeMillis(),
+): Boolean {
+  val value = effectiveReleaseDate(releaseDate, year) ?: return false
   val today = Instant.ofEpochMilli(nowMs).atZone(ZoneOffset.UTC).toLocalDate()
   val cutoff = today.minusMonths(NEW_RELEASE_MONTHS)
-  return !released.isBefore(cutoff) && !released.isAfter(today)
+  val parts = value.split('-')
+  return runCatching {
+    when {
+      parts.size == 3 && parts[0].length == 4 && parts[1].length == 2 && parts[2].length == 2 -> {
+        val released = LocalDate.parse(value)
+        !released.isBefore(cutoff) && !released.isAfter(today)
+      }
+      parts.size == 2 && parts[0].length == 4 && parts[1].length == 2 -> {
+        val released = YearMonth.parse(value)
+        !released.atEndOfMonth().isBefore(cutoff) && !released.atDay(1).isAfter(today)
+      }
+      parts.size == 1 && parts[0].length == 4 -> {
+        val releasedYear = parts[0].toInt()
+        releasedYear in 1000..9999 &&
+          !LocalDate.of(releasedYear, 12, 31).isBefore(cutoff) &&
+          !LocalDate.of(releasedYear, 1, 1).isAfter(today)
+      }
+      else -> false
+    }
+  }.getOrDefault(false)
 }
 
 internal fun highlightDaysLeft(dateAdded: String?, nowMs: Long = System.currentTimeMillis()): Long? {
@@ -51,7 +94,7 @@ internal fun newestDateAdded(tracks: List<CatalogTrack>): String? =
     .maxByOrNull { parseTimeMs(it) ?: Long.MIN_VALUE }
 
 internal fun albumIsNewRelease(tracks: List<CatalogTrack>, nowMs: Long = System.currentTimeMillis()): Boolean =
-  tracks.any { isNewRelease(it.releaseDate, nowMs) }
+  tracks.any { isNewReleaseFor(it.releaseDate, it.year, nowMs) }
 
 /** Album-level freshness tags shown on album cards and album detail headers. */
 internal fun albumFreshnessBadges(
@@ -150,6 +193,6 @@ internal fun popularAlbums(
 
 internal fun freshnessBadges(track: CatalogTrack, nowMs: Long = System.currentTimeMillis()): List<String> =
   buildList {
-    if (isNewRelease(track.releaseDate, nowMs)) add("NEW RELEASE")
+    if (isNewReleaseFor(track.releaseDate, track.year, nowMs)) add("NEW RELEASE")
     if (isNewAddition(track.dateAdded, nowMs)) add("RECENTLY ADDED")
   }

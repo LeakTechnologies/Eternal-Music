@@ -1,6 +1,7 @@
 //! Local-clock freshness windows for badges and the timed New & Popular
-//! highlight. Dates are never inferred here: `date_added` comes from import /
-//! XML and `release_date` comes from trusted metadata.
+//! highlight. `date_added` comes from import / XML and release metadata may be
+//! a full day, month or year. Partial dates use their whole interval and never
+//! invent a more precise day than the metadata contains.
 
 /// New library additions stay marked NEW for two weeks.
 pub const NEW_ADDITION_DAYS: i64 = 14;
@@ -89,11 +90,28 @@ pub fn is_new_addition(date_added: Option<&str>, now: i64) -> bool {
     seconds >= earliest && seconds <= now
 }
 
-/// True when a full release date falls in the last NEW_RELEASE_MONTHS calendar
-/// months. Partial year/month dates deliberately do not qualify.
+/// Resolve the most precise release date available from metadata: a normalized
+/// release date when present, otherwise the year field. A year-only release is
+/// treated as its full calendar-year interval rather than inventing a day.
+pub fn effective_release_date(release_date: Option<&str>, year: Option<i32>) -> Option<String> {
+    release_date.and_then(normalize_release_date).or_else(|| {
+        year.filter(|year| (1000..=9999).contains(year))
+            .map(|year| format!("{year:04}"))
+    })
+}
+
+/// True when a release date at day, month or year precision overlaps the last
+/// NEW_RELEASE_MONTHS calendar months. A future day/month/year stays pending
+/// until its interval starts, so scheduled releases enter automatically.
 pub fn is_new_release(release_date: Option<&str>, now: i64) -> bool {
-    release_date
-        .is_some_and(|date| crate::smart::release_within_months(date, now, NEW_RELEASE_MONTHS))
+    is_new_release_with_year(release_date, None, now)
+}
+
+/// Like `is_new_release`, falling back to the track's year metadata when no
+/// explicit release date is stored.
+pub fn is_new_release_with_year(release_date: Option<&str>, year: Option<i32>, now: i64) -> bool {
+    effective_release_date(release_date, year)
+        .is_some_and(|date| crate::smart::release_within_months(&date, now, NEW_RELEASE_MONTHS))
 }
 
 /// Whole days remaining in the two-week highlight timer, at least one while the
@@ -176,20 +194,49 @@ mod tests {
         assert!(!is_full_release_date("2026"));
     }
 
+    fn time_seconds(value: &str) -> i64 {
+        let time: std::time::SystemTime = plist::Date::from_xml_format(value).unwrap().into();
+        time.duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64
+    }
+
     #[test]
-    fn release_badge_requires_a_full_date_within_three_months() {
-        let now_time: std::time::SystemTime = plist::Date::from_xml_format("2026-12-25T12:00:00Z")
-            .unwrap()
-            .into();
-        let now = now_time
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs() as i64;
+    fn release_badge_handles_day_month_and_year_precision() {
+        let now = time_seconds("2026-12-25T12:00:00Z");
         assert!(is_new_release(Some("2026-12-25"), now));
         assert!(is_new_release(Some("2026-09-25"), now));
         assert!(!is_new_release(Some("2026-09-24"), now));
-        assert!(!is_new_release(Some("2026-12"), now));
-        assert!(!is_new_release(Some("2026"), now));
+        // Month-only dates use the whole month interval.
+        assert!(is_new_release(Some("2026-12"), now));
+        assert!(is_new_release(Some("2026-09"), now));
+        assert!(!is_new_release(Some("2026-08"), now));
+        assert!(!is_new_release(Some("2027-01"), now));
+        // Year-only dates use the whole year interval.
+        assert!(is_new_release(Some("2026"), now));
+        assert!(!is_new_release(Some("2025"), now));
+        assert!(!is_new_release(Some("2027"), now));
         assert!(!is_new_release(None, now));
+        assert_eq!(
+            effective_release_date(None, Some(2026)).as_deref(),
+            Some("2026")
+        );
+        assert_eq!(
+            effective_release_date(Some("2026-12-20"), Some(2026)).as_deref(),
+            Some("2026-12-20")
+        );
+        assert!(is_new_release_with_year(None, Some(2026), now));
+        assert!(is_new_release_with_year(Some("bad-date"), Some(2026), now));
+    }
+
+    #[test]
+    fn scheduled_and_expiring_partial_releases_follow_the_calendar() {
+        let january = time_seconds("2027-01-15T12:00:00Z");
+        assert!(is_new_release(Some("2026"), january));
+        assert!(is_new_release(Some("2027"), january));
+        assert!(is_new_release(Some("2026-10"), january));
+        assert!(!is_new_release(Some("2026-09"), january));
+        let april = time_seconds("2027-04-01T12:00:00Z");
+        assert!(!is_new_release(Some("2026"), april));
     }
 }

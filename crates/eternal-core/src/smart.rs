@@ -358,30 +358,48 @@ fn eval(rule: &Rule, t: &Track, now: i64) -> bool {
         Rule::Any(rs) => rs.iter().any(|r| eval(r, t, now)),
         Rule::All(rs) => rs.iter().all(|r| eval(r, t, now)),
         Rule::Not(r) => !eval(r, t, now),
-        Rule::ReleaseWithinMonths { months } => t
-            .release_date
-            .as_deref()
-            .is_some_and(|date| release_within_months(date, now, *months)),
+        Rule::ReleaseWithinMonths { months } => {
+            crate::freshness::effective_release_date(t.release_date.as_deref(), t.year)
+                .is_some_and(|date| release_within_months(&date, now, *months))
+        }
         // Rejected by evaluation_issue before traversal, even inside NOT/OR.
         Rule::Playlist(_) => false,
         Rule::Unsupported(_) => false,
     }
 }
 
-/// Parse a complete ISO calendar date. Partial month/year values deliberately
-/// return `None`: a rolling freshness rule must not invent a day.
-fn parse_full_date(value: &str) -> Option<(i32, u32, u32)> {
-    let mut parts = value.trim().split('-');
-    let year = parts.next()?.parse::<i32>().ok()?;
-    let month = parts.next()?.parse::<u32>().ok()?;
-    let day = parts.next()?.parse::<u32>().ok()?;
-    if parts.next().is_some() || !(1..=12).contains(&month) {
+enum ReleaseDate {
+    Day(i32, u32, u32),
+    Month(i32, u32),
+    Year(i32),
+}
+
+/// Parse ISO release dates at day, month or year precision. Partial dates are
+/// handled as their whole interval: they become eligible at the interval start
+/// and expire after the interval end, so metadata is never used to invent a
+/// more precise date than it contains.
+fn parse_release_date(value: &str) -> Option<ReleaseDate> {
+    let parts: Vec<&str> = value.trim().split('-').collect();
+    let year = parts.first()?.parse::<i32>().ok()?;
+    if parts.first()?.len() != 4 || !(1000..=9999).contains(&year) {
         return None;
     }
-    if day == 0 || day > days_in_month(year, month) {
-        return None;
+    match parts.as_slice() {
+        [_, month] if month.len() == 2 => {
+            let month: u32 = month.parse().ok()?;
+            (1..=12)
+                .contains(&month)
+                .then_some(ReleaseDate::Month(year, month))
+        }
+        [_, month, day] if month.len() == 2 && day.len() == 2 => {
+            let month: u32 = month.parse().ok()?;
+            let day: u32 = day.parse().ok()?;
+            ((1..=12).contains(&month) && day >= 1 && day <= days_in_month(year, month))
+                .then_some(ReleaseDate::Day(year, month, day))
+        }
+        [_] => Some(ReleaseDate::Year(year)),
+        _ => None,
     }
-    Some((year, month, day))
 }
 
 pub(crate) fn days_in_month(year: i32, month: u32) -> u32 {
@@ -419,7 +437,7 @@ fn civil_from_days(days: i64) -> (i32, u32, u32) {
 }
 
 pub fn release_within_months(value: &str, now: i64, months: u32) -> bool {
-    let Some((year, month, day)) = parse_full_date(value) else {
+    let Some(release) = parse_release_date(value) else {
         return false;
     };
     let now_days = now.div_euclid(86_400);
@@ -428,9 +446,23 @@ pub fn release_within_months(value: &str, now: i64, months: u32) -> bool {
     let cutoff_year = total_months.div_euclid(12) as i32;
     let cutoff_month = total_months.rem_euclid(12) as u32 + 1;
     let cutoff_day = now_day.min(days_in_month(cutoff_year, cutoff_month));
-    let release_days = days_from_civil(year, month, day);
     let cutoff_days = days_from_civil(cutoff_year, cutoff_month, cutoff_day);
-    release_days >= cutoff_days && release_days <= now_days
+    match release {
+        ReleaseDate::Day(year, month, day) => {
+            let release_days = days_from_civil(year, month, day);
+            release_days >= cutoff_days && release_days <= now_days
+        }
+        ReleaseDate::Month(year, month) => {
+            let start = days_from_civil(year, month, 1);
+            let end = days_from_civil(year, month, days_in_month(year, month));
+            end >= cutoff_days && start <= now_days
+        }
+        ReleaseDate::Year(year) => {
+            let start = days_from_civil(year, 1, 1);
+            let end = days_from_civil(year, 12, 31);
+            end >= cutoff_days && start <= now_days
+        }
+    }
 }
 
 /// Stable persistent identity for the built-in Fresh Releases smart playlist.

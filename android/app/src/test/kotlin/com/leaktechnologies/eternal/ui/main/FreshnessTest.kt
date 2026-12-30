@@ -25,13 +25,26 @@ class FreshnessTest {
   }
 
   @Test
-  fun newReleaseRequiresFullDateWithinThreeCalendarMonths() {
+  fun newReleaseHandlesDayMonthAndYearPrecisionDynamically() {
     val now = utc("2026-12-25T12:00:00Z")
     assertTrue(isNewRelease("2026-12-25", now))
     assertTrue(isNewRelease("2026-09-25", now))
     assertFalse(isNewRelease("2026-09-24", now))
-    assertFalse(isNewRelease("2026-12", now))
-    assertFalse(isNewRelease("2026", now))
+    assertTrue(isNewRelease("2026-12", now))
+    assertTrue(isNewRelease("2026-09", now))
+    assertFalse(isNewRelease("2026-08", now))
+    assertFalse(isNewRelease("2027-01", now))
+    assertTrue(isNewRelease("2026", now))
+    assertFalse(isNewRelease("2025", now))
+    assertFalse(isNewRelease("2027", now))
+    assertTrue(isNewReleaseFor(null, 2026, now))
+    assertTrue(isNewReleaseFor("bad-date", 2026, now))
+    assertFalse(isNewReleaseFor(null, null, now))
+    val january = utc("2027-01-15T12:00:00Z")
+    assertTrue(isNewRelease("2026-10", january))
+    assertFalse(isNewRelease("2026-09", january))
+    assertTrue(isNewRelease("2026", january))
+    assertFalse(isNewRelease("2026", utc("2027-04-01T12:00:00Z")))
   }
 
   @Test

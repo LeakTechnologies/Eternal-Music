@@ -4233,7 +4233,11 @@ fn new_popular_albums(library: &eternal_core::Library, now: i64) -> Vec<NewPopul
                 entry.newest_added = Some(added.to_owned());
             }
         }
-        if let Some(date) = track.release_date.as_deref() {
+        let release = eternal_core::freshness::effective_release_date(
+            track.release_date.as_deref(),
+            track.year,
+        );
+        if let Some(date) = release.as_deref() {
             if entry
                 .newest_release
                 .as_deref()

@@ -45,6 +45,7 @@ connected client and a planned headless server migration; see
 - [Family library and host migration](docs/family-library-and-host-migration.md)
 - [Releases and installers](docs/releases.md)
 - [Release channels and update plan](docs/update-channel-plan.md)
+- [Fresh Releases rules](docs/fresh-releases.md)
 - [Version history ledger](docs/version-history.md)
 - [Raspberry Pi headless-host evaluation](docs/raspberry-pi-host-plan.md)
 - [Security policy](SECURITY.md)
