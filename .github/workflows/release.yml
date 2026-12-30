@@ -147,6 +147,7 @@ jobs:
           ETERNAL_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ETERNAL_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
           ETERNAL_UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_MANIFEST_PUBLIC_KEY }}
+          ETERNAL_UPDATE_MANIFEST_URL: ${{ needs.version.outputs.channel == 'beta' && 'https://github.com/LeakTechnologies/Eternal-Music/releases/download/beta/eternal.json' || 'https://github.com/LeakTechnologies/Eternal-Music/releases/latest/download/eternal.json' }}
         run: |
           set -euo pipefail
           for name in ETERNAL_ANDROID_KEYSTORE_PASSWORD ETERNAL_ANDROID_KEY_ALIAS ETERNAL_ANDROID_KEY_PASSWORD; do
@@ -334,3 +335,18 @@ jobs:
             dist/*.rpm
             dist/*.pkg
             dist/*.sha256
+      - name: Update rolling beta manifest
+        if: needs.version.outputs.channel == 'beta'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: beta
+          target_commitish: ${{ github.sha }}
+          name: Eternal beta
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          generate_release_notes: false
+          body_path: dist/release-notes.md
+          files: |
+            dist/eternal.json
+            dist/eternal.json.sig
