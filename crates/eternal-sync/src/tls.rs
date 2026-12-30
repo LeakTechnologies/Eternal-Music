@@ -56,11 +56,11 @@ impl SyncTls {
     }
 
     fn create(directory: &Path, cert_path: &Path, key_path: &Path) -> Result<Self> {
-        let CertifiedKey { cert, key_pair } =
+        let CertifiedKey { cert, signing_key } =
             generate_simple_self_signed(vec!["eternal-sync".to_owned(), "localhost".to_owned()])
                 .context("creating the sync TLS certificate")?;
         let certificate_pem = cert.pem().into_bytes();
-        let private_key_pem = key_pair.serialize_pem().into_bytes();
+        let private_key_pem = signing_key.serialize_pem().into_bytes();
         let fingerprint = fingerprint_from_pem(&certificate_pem)?;
         fs::create_dir_all(directory)
             .with_context(|| format!("creating {}", directory.display()))?;

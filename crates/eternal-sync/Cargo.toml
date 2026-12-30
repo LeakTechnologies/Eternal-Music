@@ -20,7 +20,7 @@ sha2 = "0.10"
 tiny_http = { version = "0.12.2", features = ["ssl-rustls"] }
 ureq = "2.12"
 rustls-pemfile = "2.2"
-rcgen = "0.13"
+rcgen = "0.14"
 getrandom = "0.4"
 eternal-core = { path = "../eternal-core" }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
