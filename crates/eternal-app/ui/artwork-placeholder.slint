@@ -1,0 +1,51 @@
+// The neutral stand-in shown where artwork would be.
+//
+// A track with no embedded cover, or a disc with none, still needs a preview slot
+// that reads as "artwork belongs here" rather than as a failure. This is a drawn
+// symbol, not an image: nothing is written into a music file, and nothing is
+// cached — the same rule the transport glyphs follow.
+//
+// The disc symbol is used only where the source is known to be a disc; anywhere
+// else the note stands in, because a generic download and a disc with no cover
+// share the same neutral treatment.
+import { Tokens } from "theme.slint";
+
+export component ArtworkPlaceholder inherits Rectangle {
+    /// "note" for a track, "disc" for a CD.
+    in property <string> symbol: "note";
+
+    background: Tokens.canvas;
+    border-radius: 3px;
+
+    // A single muted tone for the whole symbol: a placeholder that competes with
+    // real artwork would be worse than none.
+    // A single muted tone for the whole symbol: a placeholder that competes with
+    // real artwork would be worse than none.
+    if root.symbol != "disc": Rectangle {
+        width: 44px; height: 44px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        // The note: a stem, a flag and a head.
+        Rectangle { x: 30px; y: 4px; width: 5px; height: 30px; background: Tokens.muted-ink; }
+        Rectangle { x: 30px; y: 4px; width: 14px; height: 5px; background: Tokens.muted-ink; }
+        Rectangle { x: 20px; y: 31px; width: 16px; height: 11px; border-radius: 5px; background: Tokens.muted-ink; }
+    }
+    if root.symbol == "disc": Rectangle {
+        width: 44px; height: 44px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        // The disc: a ring with a spindle hole.
+        border-radius: 22px;
+        border-width: 5px;
+        border-color: Tokens.muted-ink;
+        background: transparent;
+    }
+    if root.symbol == "disc": Rectangle {
+        width: 8px; height: 8px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 4px;
+        background: Tokens.muted-ink;
+    }
+}
+

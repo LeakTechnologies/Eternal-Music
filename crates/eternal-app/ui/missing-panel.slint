@@ -1,0 +1,101 @@
+// What to do when a library entry no longer has its file.
+//
+// The entry is kept until the operator decides: its title, rating, play history
+// and playlist membership are still valuable. The panel therefore offers a
+// recovery first and removal last, and it never implies the file was deleted.
+
+import { Button } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+
+export component MissingPanel inherits FocusScope {
+    in property <string> title: "File missing";
+    in property <string> detail: "";
+    in property <bool> can-locate: true;
+    in property <bool> can-remove: true;
+    in property <int> count: 1;
+    callback locate-file();
+    callback locate-folder();
+    callback check-again();
+    callback remove();
+    callback cancel();
+
+    width: 440px;
+    height: body.preferred-height;
+
+    init => { locate.focus(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            root.cancel();
+            return accept;
+        }
+        reject
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: Tokens.divider;
+        border-radius: 6px;
+    }
+
+    body := VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+
+        Text {
+            text: root.title;
+            font-size: 15px;
+            font-weight: Tokens.font-weight-medium;
+            color: Tokens.ink;
+        }
+
+        Text {
+            text: root.detail;
+            color: Tokens.secondary-ink;
+            wrap: word-wrap;
+            font-size: 12px;
+        }
+
+        Text {
+            visible: root.count > 1;
+            text: root.count + " entries have no file at their recorded location.";
+            color: Tokens.secondary-ink;
+            wrap: word-wrap;
+            font-size: 12px;
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button {
+                text: "Check Again";
+                clicked => { root.check-again(); }
+            }
+            Button {
+                text: "Remove from Library";
+                enabled: root.can-remove;
+                clicked => { root.remove(); }
+            }
+            Button {
+                text: "Locate Folder\u{2026}";
+                clicked => { root.locate-folder(); }
+            }
+            locate := Button {
+                text: root.count == 1 ? "Locate File\u{2026}" : "Locate Files\u{2026}";
+                enabled: root.can-locate;
+                clicked => { root.locate-file(); }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            Button {
+                text: "Close";
+                clicked => { root.cancel(); }
+            }
+        }
+    }
+}

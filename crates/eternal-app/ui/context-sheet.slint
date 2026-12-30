@@ -1,0 +1,351 @@
+// The desktop action sheet used by every right-click context. It deliberately
+// follows the modern rounded action language of the mobile sheets rather than
+// the legacy menu-bar rows: a floating card, larger hit rows, icon tiles, a
+// dimmed backdrop and the same grouping in every target.
+import { Tokens } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { MenuEntry } from "menu-bar.slint";
+
+component ContextGlyph inherits Rectangle {
+    in property <string> kind;
+    in property <color> ink;
+    width: 16px;
+    height: 16px;
+    background: transparent;
+
+    if kind == "play": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 3 2 L 13 8 L 3 14 Z";
+        fill: root.ink;
+    }
+    if kind == "next": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 2 L 8 8 L 2 14 Z M 9 2 L 15 8 L 9 14 Z";
+        fill: root.ink;
+    }
+    if kind == "queue": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 3 H 14 M 2 8 H 11 M 2 13 H 8";
+        stroke: root.ink; stroke-width: 1.6px; fill: transparent;
+    }
+    if kind == "playlist": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 3 H 10 M 2 8 H 10 M 2 13 H 7 M 12 7 V 13 M 9 10 H 15";
+        stroke: root.ink; stroke-width: 1.6px; fill: transparent;
+    }
+    if kind == "album": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 3 H 14 V 13 H 2 Z M 5 11 L 8 8 L 10 10 L 12 7 L 14 10";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "artist": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 8 2 A 3 3 0 1 0 8 8 A 3 3 0 1 0 8 2 M 2 14 C 2 10 5 9 8 9 C 11 9 14 10 14 14";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "info": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 8 2 A 6 6 0 1 0 8 14 A 6 6 0 1 0 8 2 M 8 7 V 11 M 8 4.8 V 5.4";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "star": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 8 1.5 L 9.7 6 L 14.5 6 L 10.7 8.8 L 12.1 13.3 L 8 10.6 L 3.9 13.3 L 5.3 8.8 L 1.5 6 L 6.3 6 Z";
+        fill: root.ink;
+    }
+    if kind == "folder": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 4 H 7 L 8.5 6 H 14 V 13 H 2 Z";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "convert": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 3 5 H 11 L 9 3 M 13 11 H 5 L 7 13";
+        stroke: root.ink; stroke-width: 1.5px; fill: transparent;
+    }
+    if kind == "image": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 3 H 14 V 13 H 2 Z M 4 11 L 7 8 L 9 10 L 11 7 L 14 11";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "copy": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 5 5 H 13 V 13 H 5 Z M 3 3 H 11 V 5";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "trash": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 3 4 H 13 M 6 4 V 2 H 10 V 4 M 5 5 V 14 H 11 V 5";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "check": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 3 8 L 6 11 L 13 4";
+        stroke: root.ink; stroke-width: 1.8px; fill: transparent;
+    }
+    if kind == "download": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 8 2 V 10 M 5 7 L 8 10 L 11 7 M 3 13 H 13";
+        stroke: root.ink; stroke-width: 1.5px; fill: transparent;
+    }
+    if kind == "share": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 4 8 L 12 4 M 4 8 L 12 12 M 5 6.5 A 1.5 1.5 0 1 0 5 9.5 A 1.5 1.5 0 1 0 5 6.5 M 12 2.5 A 1.5 1.5 0 1 0 12 5.5 A 1.5 1.5 0 1 0 12 2.5 M 12 10.5 A 1.5 1.5 0 1 0 12 13.5 A 1.5 1.5 0 1 0 12 10.5";
+        stroke: root.ink; stroke-width: 1.2px; fill: transparent;
+    }
+    if kind == "edit": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 3 13 L 4 10 L 11 3 L 13 5 L 6 12 Z";
+        stroke: root.ink; stroke-width: 1.4px; fill: transparent;
+    }
+    if kind == "up": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 8 13 V 3 M 4 7 L 8 3 L 12 7";
+        stroke: root.ink; stroke-width: 1.6px; fill: transparent;
+    }
+    if kind == "down": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 8 3 V 13 M 4 9 L 8 13 L 12 9";
+        stroke: root.ink; stroke-width: 1.6px; fill: transparent;
+    }
+    if kind == "columns": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 3 H 14 V 13 H 2 Z M 6 3 V 13 M 10 3 V 13";
+        stroke: root.ink; stroke-width: 1.3px; fill: transparent;
+    }
+    if kind == "layout": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 2 3 H 14 V 13 H 2 Z M 2 8 H 14 M 8 8 V 13";
+        stroke: root.ink; stroke-width: 1.3px; fill: transparent;
+    }
+    if kind == "dot" || kind == "": Path {
+        width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+        commands: "M 7 7 H 9 V 9 H 7 Z";
+        fill: root.ink;
+    }
+}
+
+component SheetRow inherits Rectangle {
+    in property <MenuEntry> entry;
+    in property <length> font-size: 12px;
+    in property <bool> highlighted: false;
+    callback chosen();
+    callback opened();
+    callback hovered();
+
+    height: entry.separator ? 7px : 24px;
+
+    if entry.separator: Rectangle {
+        x: 8px;
+        y: (parent.height - 1px) / 2;
+        width: parent.width - 16px;
+        height: 1px;
+        background: Tokens.divider;
+    }
+
+    if !entry.separator: Rectangle {
+        x: 2px;
+        y: 1px;
+        width: parent.width - 4px;
+        height: parent.height - 2px;
+        border-radius: 3px;
+        background: entry.enabled && (touch.has-hover || root.highlighted)
+            ? Tokens.sidebar-selection : transparent;
+    }
+
+    if !entry.separator: ContextGlyph {
+        x: 8px;
+        y: (parent.height - 12px) / 2;
+        width: 12px;
+        height: 12px;
+        kind: root.glyph-kind(entry.id);
+        ink: entry.enabled ? root.glyph-color(root.glyph-kind(entry.id)) : Tokens.disabled-ink;
+    }
+
+    if !entry.separator && entry.checked: ContextGlyph {
+        x: parent.width - 23px;
+        y: (parent.height - 14px) / 2;
+        kind: "check";
+        ink: Tokens.accent;
+    }
+
+    if !entry.separator: Text {
+        x: 27px;
+        width: parent.width - (entry.submenu ? 40px : (entry.checked ? 34px : 31px));
+        height: parent.height;
+        text: entry.title;
+        color: entry.enabled ? Tokens.ink : Tokens.disabled-ink;
+        font-size: root.font-size;
+        font-weight: Tokens.font-weight-regular;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    if !entry.separator && entry.submenu: Path {
+        x: parent.width - 14px;
+        y: (parent.height - 8px) / 2;
+        width: 6px;
+        height: 8px;
+        commands: "M 0 0 L 5 4 L 0 8";
+        stroke: entry.enabled ? Tokens.ink : Tokens.disabled-ink;
+        stroke-width: 1.1px;
+        fill: transparent;
+    }
+
+    /// Colour carries meaning without turning the sheet into a rainbow: the
+    /// main actions take the theme accent, ratings take its warm gold, and
+    /// destructive or completed actions keep their established status colour.
+    pure function glyph-color(glyph: string) -> color {
+        if glyph == "trash" { return Tokens.danger-ink; }
+        if glyph == "check" || glyph == "download" { return Tokens.success-ink; }
+        if glyph == "star" { return Tokens.rating-ink; }
+        if glyph == "folder" || glyph == "copy" || glyph == "up" || glyph == "down" || glyph == "dot" {
+            return Tokens.secondary-ink;
+        }
+        return Tokens.accent;
+    }
+
+    pure function glyph-kind(id: string) -> string {
+        if id == "play" || id == "play-album" || id == "play-artist" || id == "play-source" || id == "play-group" {
+            return "play";
+        }
+        if id == "play-next" || id == "next" {
+            return "next";
+        }
+        if id == "add-to-queue" || id == "queue-source" || id == "queue-group" || id == "shuffle-source" || id == "shuffle-group" || id == "shuffle-album" || id == "shuffle-artist" {
+            return "queue";
+        }
+        if id == "add-to-playlist" || id == "add-to-playlist-menu" || id == "new-playlist" || id == "new-playlist-selection" {
+            return "playlist";
+        }
+        if id == "get-info" || id == "info" || id == "track-info" || id == "album-info" {
+            return "info";
+        }
+        if id == "rating-menu" || id == "album-rating-menu" {
+            return "star";
+        }
+        if id == "reveal" || id == "show-in-explorer" {
+            return "folder";
+        }
+        if id == "convert" {
+            return "convert";
+        }
+        if id == "artwork" || id == "copy-cover" || id == "find-artwork" {
+            return "image";
+        }
+        if id == "copy" || id == "copy-cover" || id == "copy-details" {
+            return "copy";
+        }
+        if id == "delete" || id == "remove" || id == "remove-download" {
+            return "trash";
+        }
+        if id == "toggle-check" {
+            return "check";
+        }
+        if id == "download" || id == "download-song" || id == "download-album" {
+            return "download";
+        }
+        if id == "share" {
+            return "share";
+        }
+        if id == "rename" || id == "edit-playlist" {
+            return "edit";
+        }
+        if id == "move-up" {
+            return "up";
+        }
+        if id == "move-down" {
+            return "down";
+        }
+        if id == "show-all-columns" {
+            return "columns";
+        }
+        if id == "reset-column-layout" {
+            return "layout";
+        }
+        return "dot";
+    }
+
+    touch := TouchArea {
+        enabled: entry.enabled && !entry.separator;
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover && root.entry.enabled && !root.entry.separator) {
+                root.hovered();
+            }
+        }
+        clicked => {
+            if (entry.submenu) { root.opened(); } else { root.chosen(); }
+        }
+    }
+}
+
+export component ContextSheet inherits Rectangle {
+    in property <[MenuEntry]> entries;
+    in property <length> font-size: 14px;
+    in property <int> highlight: -1;
+    /// Filter-style menus stay open while an option is toggled.
+    in property <bool> stay-open: false;
+    out property <length> sub-panel-x: 0px;
+    callback activated(string);
+    callback toggled(string);
+    callback submenu-opened(string);
+    callback row-hovered(string, bool);
+
+    width: 240px;
+    private property <length> content-height: sheet-content.preferred-height;
+    height: Math.min(content-height, 460px);
+    background: transparent;
+
+    Rectangle {
+        x: 2px; y: 2px;
+        width: parent.width; height: parent.height;
+        border-radius: 6px;
+        background: #00000026;
+    }
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 5px;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: Tokens.divider;
+    }
+
+    ScrollView {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        content-width: self.width;
+        content-height: root.content-height;
+        vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+        sheet-content := VerticalLayout {
+            padding-top: 3px;
+            padding-bottom: 3px;
+            spacing: 0px;
+            for entry[index] in root.entries: SheetRow {
+                entry: entry;
+                font-size: root.font-size;
+                highlighted: index == root.highlight;
+                chosen => {
+                    if (root.stay-open) { root.toggled(entry.id); }
+                    else { root.activated(entry.id); }
+                }
+                opened => {
+                    root.sub-panel-x = self.x + self.width - 6px;
+                    root.submenu-opened(entry.id);
+                }
+                hovered => {
+                    root.row-hovered(entry.id, entry.submenu);
+                    if (entry.submenu) {
+                        root.sub-panel-x = self.x + self.width - 6px;
+                        root.submenu-opened(entry.id);
+                    }
+                }
+            }
+        }
+    }
+}

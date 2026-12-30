@@ -1,0 +1,189 @@
+// A small name prompt for creating a user playlist.
+//
+// The desktop already has the durable membership path used by paired clients;
+// this panel only collects the authored name. It never creates a smart
+// playlist, and it does not write anything until the operator confirms.
+
+import { Button, LineEdit } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+
+export component PlaylistPanel inherits FocusScope {
+    in property <string> heading: "New Playlist";
+    in property <string> confirm-label: "Create";
+    in-out property <string> name;
+    in property <bool> smart: false;
+    in-out property <int> smart-months: 3;
+    in property <string> preview: "";
+    callback confirmed(string);
+    callback cancelled();
+    callback smart-months-changed(int);
+
+    width: 380px;
+    height: body.preferred-height;
+
+    init => { input.focus(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            root.cancelled();
+            return accept;
+        }
+        return reject;
+    }
+
+    function commit() {
+        if (input.text != "") {
+            root.confirmed(input.text);
+        }
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: Tokens.divider;
+        border-radius: 6px;
+    }
+
+    body := VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+
+        Text {
+            text: root.heading;
+            font-size: 15px;
+            font-weight: Tokens.font-weight-medium;
+            color: Tokens.ink;
+        }
+
+        Text {
+            text: "Playlist name";
+            color: Tokens.secondary-ink;
+            font-size: 12px;
+        }
+
+        input := LineEdit {
+            text <=> root.name;
+            placeholder-text: "New Playlist";
+            accepted => { root.commit(); }
+        }
+
+        if root.smart: VerticalLayout {
+            spacing: 8px;
+            Text {
+                text: "Smart template";
+                color: Tokens.ink;
+                font-size: 12px;
+                font-weight: Tokens.font-weight-medium;
+            }
+            Text {
+                text: "Fresh Releases uses full release dates only. Partial dates and year-only metadata are excluded.";
+                color: Tokens.muted-ink;
+                wrap: word-wrap;
+                font-size: 11px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: root.smart-months == 3 ? "Last 3 months (selected)" : "Last 3 months";
+                    clicked => {
+                        root.smart-months = 3;
+                        root.smart-months-changed(3);
+                    }
+                }
+                Button {
+                    text: root.smart-months == 6 ? "Last 6 months (selected)" : "Last 6 months";
+                    clicked => {
+                        root.smart-months = 6;
+                        root.smart-months-changed(6);
+                    }
+                }
+            }
+            if root.preview != "": Text {
+                text: root.preview;
+                color: Tokens.secondary-ink;
+                wrap: word-wrap;
+                font-size: 12px;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            cancel-button := Button {
+                text: "Cancel";
+                clicked => { root.cancelled(); }
+            }
+            create-button := Button {
+                text: root.confirm-label;
+                enabled: input.text != "";
+                clicked => { root.commit(); }
+            }
+        }
+    }
+}
+
+// Playlist removal is a library decision, not a file decision. It has no
+// Recycle Bin choice because the tracks themselves are untouched.
+export component PlaylistDeletePanel inherits FocusScope {
+    in property <string> name: "this playlist";
+    callback confirmed();
+    callback cancelled();
+
+    width: 400px;
+    height: body.preferred-height;
+
+    init => { delete-button.focus(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            root.cancelled();
+            return accept;
+        }
+        if (event.text == Key.Return) {
+            root.confirmed();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: Tokens.divider;
+        border-radius: 6px;
+    }
+
+    body := VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+
+        Text {
+            text: "Delete the playlist?";
+            font-size: 15px;
+            font-weight: Tokens.font-weight-medium;
+            color: Tokens.ink;
+        }
+        Text {
+            text: "\u{201c}" + root.name + "\u{201d} will be removed from the desktop library. Its songs and files stay in the library.";
+            color: Tokens.secondary-ink;
+            wrap: word-wrap;
+            font-size: 12px;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button {
+                text: "Cancel";
+                clicked => { root.cancelled(); }
+            }
+            delete-button := Button {
+                text: "Delete Playlist";
+                clicked => { root.confirmed(); }
+            }
+        }
+    }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "eternal-audio"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+description = "Platform audio output for Eternal, behind the core AudioOutput contract."
+
+[dependencies]
+eternal-core = { path = "../eternal-core" }
+anyhow = "1"
+cpal = "0.18.2"
+
+[features]
+default = []
+native-ffmpeg = ["eternal-core/native-ffmpeg"]
+
+[[example]]
+name = "play"
+required-features = ["native-ffmpeg"]

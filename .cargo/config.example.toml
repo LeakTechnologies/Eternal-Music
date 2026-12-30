@@ -1,0 +1,27 @@
+# Copy to .cargo/config.toml and edit for your machine. That file is gitignored
+# because it contains absolute paths.
+#
+# The native FFmpeg backend (`--features native-ffmpeg`) needs three things that
+# cargo does not discover on its own:
+#
+#   1. Where the FFmpeg dev install lives -> FFMPEG_DIR
+#   2. libclang for bindgen                -> LIBCLANG_PATH
+#   3. Where clang finds the C headers     -> BINDGEN_EXTRA_CLANG_ARGS
+#
+# (3) is the subtle one. ffmpeg-sys-next expects the MSVC convention and reads
+# `INCLUDE`, which a MinGW toolchain does not set. Pointing clang at the MSYS2
+# ucrt64 headers explicitly, *and* declaring the GNU target, is what makes the
+# MinGW attribute macros expand correctly. Without `--target=...-gnu`, bindgen
+# fails with "expected ';' after top level declarator" deep inside stdlib.h.
+#
+# None of this requires the Visual Studio C++ workload.
+#
+# Do NOT set PATH here. An `[env] PATH = ...` entry *replaces* the whole
+# variable and breaks every other tool lookup. The libAV DLLs are resolved at
+# run time by staging them beside the built executable
+# (scripts/stage-ffmpeg-dlls.ps1), which is also what packaging needs.
+
+[env]
+FFMPEG_DIR = "C:/ffmpeg"
+LIBCLANG_PATH = "C:/path/to/site-packages/clang/native/libclang.dll"
+BINDGEN_EXTRA_CLANG_ARGS = "--target=x86_64-w64-windows-gnu -IC:/msys64/ucrt64/include -IC:/msys64/ucrt64/lib/gcc/x86_64-w64-mingw32/<gcc-version>/include"

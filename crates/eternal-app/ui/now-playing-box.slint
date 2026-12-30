@@ -1,0 +1,84 @@
+// The cover in the corner of the source list, the way the original shows what is
+// playing. It is as wide as the sidebar allows, with the same padding on both
+// sides, so the artwork reads as the panel's content rather than as an icon.
+//
+// Clicking it opens the cover full-window; a click there puts it back.
+//
+// The box is drawn only while a track is loaded: an empty frame in the corner
+// would read as a failed load rather than as nothing playing.
+
+import { Tokens } from "theme.slint";
+import { ArtworkPlaceholder } from "artwork-placeholder.slint";
+
+export component NowPlayingBox inherits Rectangle {
+    in property <image> cover;
+    in property <bool> has-cover: false;
+    callback expanded();
+    /// A right click on the cover, in window space.
+    callback context-requested(Point);
+
+    /// The label keeps a side inset; the cover uses only a hairline margin so
+    /// it fills the width the sidebar gives it. The equal top and bottom gaps
+    /// stop the artwork sitting low in the panel.
+    private property <length> label-top: 4px;
+    private property <length> label-side: 8px;
+    private property <length> art-inset: 1px;
+    private property <length> gap: 4px;
+    private property <length> side: root.width - 2 * root.art-inset;
+
+    background: Tokens.sidebar;
+    // The height follows the cover, so the artwork grows with the sidebar
+    // without the layout having to be told a number.
+    height: root.label-top + 14px + root.gap + root.side + root.gap;
+
+    Rectangle {
+        y: 0;
+        width: parent.width;
+        height: 1px;
+        background: Tokens.divider;
+    }
+
+    Text {
+        x: root.label-side;
+        y: root.label-top;
+        text: "NOW PLAYING";
+        color: Tokens.caption-ink;
+        font-size: 9px;
+        font-weight: Tokens.font-weight-medium;
+        letter-spacing: 0.6px;
+    }
+
+    Rectangle {
+        x: root.art-inset;
+        y: root.label-top + 14px + root.gap;
+        width: root.side;
+        height: root.side;
+        clip: true;
+        if root.has-cover: Image {
+            source: root.cover;
+            image-fit: contain;
+            width: root.side;
+            height: root.side;
+        }
+        if !root.has-cover: ArtworkPlaceholder {
+            symbol: "note";
+            width: root.side;
+            height: root.side;
+        }
+    }
+
+    TouchArea {
+        accessible-role: button;
+        accessible-label: "Now playing artwork";
+        accessible-action-default => { root.expanded(); }
+        clicked => { root.expanded(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                root.context-requested({
+                    x: self.absolute-position.x + self.mouse-x,
+                    y: self.absolute-position.y + self.mouse-y,
+                });
+            }
+        }
+    }
+}

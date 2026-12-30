@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 350" preserveAspectRatio="none">
+  <!-- Match the primary mark's 190/1080 scale and its (12,65) canvas origin. -->
+  <rect width="460" height="350" fill="#ffffff"/>
+  <path d="M0 0 H460 V66.612202 L0 207.248257 Z" fill="#03a89a"/>
+</svg>

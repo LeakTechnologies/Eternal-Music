@@ -1,0 +1,287 @@
+// The desktop palette roles. Components never name a theme; they ask for a
+// role such as `Tokens.ink` or `Tokens.selection`. `Tokens.theme-id` is set by
+// the window from the remembered appearance choice and every colour below
+// follows from it.
+//
+// The legacy light classic palette is kept as Millennium so an
+// existing preference is not silently restyled. Eternal Light and Eternal Dark
+// use the teal control family already carried by the Android application.
+global MillenniumPalette {
+    out property <color> chrome: #d4d4d4;
+    out property <color> sidebar: #eef0f3;
+    out property <color> ink: #333333;
+    out property <color> divider: #b6b6b6;
+    out property <color> canvas: #ffffff;
+    out property <color> chrome-top: #f2f2f2;
+    out property <color> player-bar-top: #f2f2f2;
+    out property <color> player-bar-bottom: #d4d4d4;
+    out property <color> navigation: #f7f7f7;
+    out property <color> lcd-top: #b7bec1;
+    out property <color> lcd-bottom: #eef4f5;
+    out property <color> lcd-border: #a3a8aa;
+    out property <color> lcd-wordmark: #5c666a;
+    out property <color> lcd-wordmark-highlight: #ffffffb8;
+    out property <color> secondary-ink: #555555;
+    out property <color> muted-ink: #808080;
+    out property <color> caution-background: #fff3f6;
+    out property <color> caution-hover: #fce7ed;
+    out property <color> caution-pressed: #f7d5df;
+    out property <color> caution-border: #dfb8c3;
+    out property <color> caution-ink: #814656;
+    out property <color> disabled-ink: #adadad;
+    out property <color> caption-ink: #7d8288;
+    out property <color> status: #ededed;
+    out property <color> status-ink: #666666;
+    out property <color> accent: #137cc4;
+    out property <color> accent-ink: #ffffff;
+    out property <color> success-ink: #2f7d32;
+    out property <color> danger-ink: #b23a48;
+    out property <color> selection: #3873d6;
+    out property <color> selection-ink: #ffffff;
+    out property <color> stripe: #f7f7f8;
+    out property <color> sidebar-selection: #dce6f5;
+    out property <color> tooltip-background: #ffffe1;
+    out property <color> tooltip-border: #8a8a8a;
+    out property <color> tooltip-ink: #1c1c1c;
+}
+
+global EternalLightPalette {
+    out property <color> chrome: #d5e2df;
+    out property <color> sidebar: #edf5f2;
+    out property <color> ink: #1b2a27;
+    out property <color> divider: #b9ccc7;
+    out property <color> canvas: #ffffff;
+    out property <color> chrome-top: #f2f8f6;
+    out property <color> player-bar-top: #d3e2de;
+    out property <color> player-bar-bottom: #bfd2cd;
+    out property <color> navigation: #f6fbf9;
+    out property <color> lcd-top: #b8cfca;
+    out property <color> lcd-bottom: #eaf6f3;
+    out property <color> lcd-border: #94aaa5;
+    out property <color> lcd-wordmark: #4d6661;
+    out property <color> lcd-wordmark-highlight: #ffffffb8;
+    out property <color> secondary-ink: #475b56;
+    out property <color> muted-ink: #647a75;
+    out property <color> caution-background: #fff3f6;
+    out property <color> caution-hover: #fce7ed;
+    out property <color> caution-pressed: #f7d5df;
+    out property <color> caution-border: #dfb8c3;
+    out property <color> caution-ink: #814656;
+    out property <color> disabled-ink: #a8b6b2;
+    out property <color> caption-ink: #607570;
+    out property <color> status: #e9f1ee;
+    out property <color> status-ink: #5a6e69;
+    out property <color> accent: #007c72;
+    out property <color> accent-ink: #ffffff;
+    out property <color> success-ink: #1f7a5a;
+    out property <color> danger-ink: #b33a4a;
+    out property <color> selection: #007c72;
+    out property <color> selection-ink: #ffffff;
+    out property <color> stripe: #f4f9f8;
+    out property <color> sidebar-selection: #cfe9e3;
+    out property <color> tooltip-background: #fffbe6;
+    out property <color> tooltip-border: #9aa8a4;
+    out property <color> tooltip-ink: #1b2a27;
+}
+
+global EternalDarkPalette {
+    out property <color> chrome: #1b2326;
+    out property <color> sidebar: #151b1e;
+    out property <color> ink: #e3e6e8;
+    out property <color> divider: #3c444a;
+    out property <color> canvas: #101416;
+    out property <color> chrome-top: #222b2f;
+    // The transport strip sits a step above the window chrome so it reads as
+    // its own control surface rather than as another menu bar.
+    out property <color> player-bar-top: #252f33;
+    out property <color> player-bar-bottom: #1f282c;
+    out property <color> navigation: #171d20;
+    out property <color> lcd-top: #2b383c;
+    out property <color> lcd-bottom: #10171a;
+    out property <color> lcd-border: #46565b;
+    out property <color> lcd-wordmark: #a5b7b5;
+    out property <color> lcd-wordmark-highlight: #ffffff26;
+    out property <color> secondary-ink: #b7c0c6;
+    out property <color> muted-ink: #93a0a6;
+    out property <color> caution-background: #3a2027;
+    out property <color> caution-hover: #4a2831;
+    out property <color> caution-pressed: #5a303b;
+    out property <color> caution-border: #7c4453;
+    out property <color> caution-ink: #ffb4c0;
+    out property <color> disabled-ink: #66747a;
+    out property <color> caption-ink: #93a0a6;
+    out property <color> status: #1a2023;
+    out property <color> status-ink: #aab5ba;
+    out property <color> accent: #54dbcb;
+    out property <color> accent-ink: #003731;
+    out property <color> success-ink: #63d29a;
+    out property <color> danger-ink: #ff8f9c;
+    out property <color> selection: #146f65;
+    out property <color> selection-ink: #ffffff;
+    out property <color> stripe: #161d20;
+    out property <color> sidebar-selection: #233530;
+    out property <color> tooltip-background: #263034;
+    out property <color> tooltip-border: #46565b;
+    out property <color> tooltip-ink: #e3e6e8;
+}
+
+global CatppuccinMochaPalette {
+    out property <color> chrome: #181825;
+    out property <color> sidebar: #181825;
+    out property <color> ink: #cdd6f4;
+    out property <color> divider: #45475a;
+    out property <color> canvas: #1e1e2e;
+    out property <color> chrome-top: #313244;
+    out property <color> player-bar-top: #2b2c3e;
+    out property <color> player-bar-bottom: #202132;
+    out property <color> navigation: #181825;
+    out property <color> lcd-top: #313244;
+    out property <color> lcd-bottom: #1e1e2e;
+    out property <color> lcd-border: #585b70;
+    out property <color> lcd-wordmark: #b4befe;
+    out property <color> lcd-wordmark-highlight: #ffffff26;
+    out property <color> secondary-ink: #bac2de;
+    out property <color> muted-ink: #a6adc8;
+    out property <color> caution-background: #3a2530;
+    out property <color> caution-hover: #4a2c3a;
+    out property <color> caution-pressed: #563343;
+    out property <color> caution-border: #8c4a5c;
+    out property <color> caution-ink: #f5c2e7;
+    out property <color> disabled-ink: #6c7086;
+    out property <color> caption-ink: #a6adc8;
+    out property <color> status: #181825;
+    out property <color> status-ink: #bac2de;
+    out property <color> accent: #cba6f7;
+    out property <color> accent-ink: #1e1e2e;
+    out property <color> success-ink: #a6e3a1;
+    out property <color> danger-ink: #f38ba8;
+    out property <color> selection: #45475a;
+    out property <color> selection-ink: #cdd6f4;
+    out property <color> stripe: #1b1b2b;
+    out property <color> sidebar-selection: #313244;
+    out property <color> tooltip-background: #313244;
+    out property <color> tooltip-border: #585b70;
+    out property <color> tooltip-ink: #cdd6f4;
+}
+
+export global Tokens {
+    /// Stable appearance identifier. Rust sets this from the remembered
+    /// preference; an unknown value falls back to the legacy palette rather
+    /// than leaving the window partly themed.
+    in-out property <string> theme-id: "eternal-light";
+
+    in-out property <color> chrome: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.chrome : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.chrome : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.chrome : MillenniumPalette.chrome));
+    in-out property <color> sidebar: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.sidebar : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.sidebar : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.sidebar : MillenniumPalette.sidebar));
+    in-out property <color> ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.ink : MillenniumPalette.ink));
+    in-out property <color> divider: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.divider : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.divider : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.divider : MillenniumPalette.divider));
+    in-out property <color> canvas: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.canvas : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.canvas : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.canvas : MillenniumPalette.canvas));
+    in-out property <color> chrome-top: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.chrome-top : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.chrome-top : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.chrome-top : MillenniumPalette.chrome-top));
+    in-out property <color> player-bar-top: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.player-bar-top : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.player-bar-top : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.player-bar-top : MillenniumPalette.player-bar-top));
+    in-out property <color> player-bar-bottom: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.player-bar-bottom : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.player-bar-bottom : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.player-bar-bottom : MillenniumPalette.player-bar-bottom));
+    in-out property <color> navigation: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.navigation : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.navigation : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.navigation : MillenniumPalette.navigation));
+    in-out property <color> lcd-top: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.lcd-top : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.lcd-top : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.lcd-top : MillenniumPalette.lcd-top));
+    in-out property <color> lcd-bottom: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.lcd-bottom : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.lcd-bottom : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.lcd-bottom : MillenniumPalette.lcd-bottom));
+    in-out property <color> lcd-border: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.lcd-border : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.lcd-border : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.lcd-border : MillenniumPalette.lcd-border));
+    // The idle display's wordmark. The LCD is a recessed surface rather than
+    // canvas, so the wordmark is a lit face over a lighter engraved edge
+    // instead of ordinary ink on white.
+    in-out property <color> lcd-wordmark: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.lcd-wordmark : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.lcd-wordmark : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.lcd-wordmark : MillenniumPalette.lcd-wordmark));
+    in-out property <color> lcd-wordmark-highlight: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.lcd-wordmark-highlight : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.lcd-wordmark-highlight : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.lcd-wordmark-highlight : MillenniumPalette.lcd-wordmark-highlight));
+    // The idle display is a wordmark, so it keeps its own family rather than
+    // following the interface choice. It is deliberately not one of the fonts
+    // offered as a library/interface face. Michroma is embedded only for this
+    // wordmark; the family can be swapped here without touching the idle layout.
+    out property <string> lcd-wordmark-family: "Michroma";
+    in-out property <color> secondary-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.secondary-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.secondary-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.secondary-ink : MillenniumPalette.secondary-ink));
+    in-out property <color> muted-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.muted-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.muted-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.muted-ink : MillenniumPalette.muted-ink));
+    // Restrained caution treatment for staged destructive actions.
+    in-out property <color> caution-background: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.caution-background : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.caution-background : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.caution-background : MillenniumPalette.caution-background));
+    in-out property <color> caution-hover: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.caution-hover : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.caution-hover : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.caution-hover : MillenniumPalette.caution-hover));
+    in-out property <color> caution-pressed: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.caution-pressed : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.caution-pressed : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.caution-pressed : MillenniumPalette.caution-pressed));
+    in-out property <color> caution-border: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.caution-border : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.caution-border : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.caution-border : MillenniumPalette.caution-border));
+    in-out property <color> caution-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.caution-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.caution-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.caution-ink : MillenniumPalette.caution-ink));
+    // Menu entries that cannot be chosen. Lighter than `muted-ink` on purpose:
+    // a menu row is read against white at a glance, and the grey that reads as
+    // secondary in a table is too close to real text to tell an unavailable
+    // action from an available one.
+    in-out property <color> disabled-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.disabled-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.disabled-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.disabled-ink : MillenniumPalette.disabled-ink));
+    in-out property <color> caption-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.caption-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.caption-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.caption-ink : MillenniumPalette.caption-ink));
+    in-out property <color> status: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.status : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.status : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.status : MillenniumPalette.status));
+    in-out property <color> status-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.status-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.status-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.status-ink : MillenniumPalette.status-ink));
+    // Interface text. The historical desktop reference used a system font;
+    // the original family is kept as `font-family-original` for compatibility,
+    // while the default is a deliberate Eternal choice. The window exposes
+    // these as settings, so the family is a preference.
+    out property <string> font-family: "Roboto";
+    out property <string> font-family-original: "Segoe UI";
+    // Display face for headings and the now-playing title. It is the same
+    // family as the interface text by design: a theme uses one family and
+    // creates hierarchy with its weights, so this follows the interface
+    // choice rather than naming a second family.
+    out property <string> display-family: "Roboto";
+    // Both families ship Regular/Medium/Bold, and a theme picks one family and
+    // takes its variation from the weights: the music data and ordinary text use
+    // the family's Medium, headings and display text use its Bold. The weights
+    // were raised one step from Regular/Medium because the lighter pair read too
+    // thin at these sizes, particularly in Creato Display. Two families in one
+    // theme were tried and abandoned - their metrics disagree, so the result
+    // reads as two interfaces rather than one.
+    out property <int> font-weight-regular: 500;
+    out property <int> font-weight-medium: 700;
+    out property <int> font-weight-bold: 700;
+    // Accent tone for the stock widgets and custom controls. Millennium keeps
+    // the classic blue accent; Eternal Light and Eternal Dark take the teal
+    // control role from the Android palette.
+    in-out property <color> accent: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.accent : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.accent : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.accent : MillenniumPalette.accent));
+    in-out property <color> accent-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.accent-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.accent-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.accent-ink : MillenniumPalette.accent-ink));
+    in-out property <color> success-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.success-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.success-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.success-ink : MillenniumPalette.success-ink));
+    in-out property <color> danger-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.danger-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.danger-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.danger-ink : MillenniumPalette.danger-ink));
+    // Rating gold. Kept separate from the semantic status roles so stars can
+    // carry their expected warmth without turning warnings red or success green.
+    out property <color> rating-ink: Tokens.theme-id == "eternal-dark" || Tokens.theme-id == "catppuccin-mocha" ? #f2c94c : #a86b00;
+    // The platform's own accent colour, kept for the preference that lets the
+    // system tone be chosen instead of the theme's own.
+    in-out property <color> accent-system: #0067c0;
+    out property <length> body-font-size: 13px;
+    out property <length> title-font-size: 20px;
+    out property <length> caption-font-size: 11px;
+    // Measured from the original at 150%: its transport strip is 88 physical px
+    // tall, which is 59 logical. The LCD beside it is 495x78 physical, 330x52
+    // logical, and the transport glyphs are about 40 physical wide.
+    out property <length> toolbar-height: 60px;
+    // Measured from the original at 150%: its source bar (the Music popup and
+    // the Songs/Albums tabs) is 42 physical px tall, which is 28 logical. Its
+    // view header below it is 62 logical, which is what ours already uses.
+    out property <length> navigation-height: 28px;
+    // The menu bar's own height. The bar and the slot that holds it both use
+    // it, so the slot can collapse by exactly the bar's height.
+    out property <length> menu-bar-height: 28px;
+    out property <length> sidebar-width: 185px;
+    out property <length> view-header-height: 64px;
+    // Two lines of the status text fit here, so a long message is readable
+    // rather than elided.
+    out property <length> status-height: 34px;
+    out property <length> control-height: 32px;
+    // Table metrics. The stock table could not reach the original's density: its
+    // row has a 34 px minimum and 9 px padding, about 41 logical px against the
+    // original's ~19. Eternal's own table sets both.
+    //
+    // The row is 22 px rather than the reference's 18, at the operator's
+    // request: 18 px read as cramped around the 13 px body text, while the
+    // stock widget's 41 px wasted a third of the window. 22 px is a deliberate
+    // departure, not a measurement, and stays well short of the old density.
+    out property <length> row-height: 22px;
+    out property <length> table-header-height: 22px;
+    // The selected-row treatment and its alternating row stripe.
+    in-out property <color> selection: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.selection : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.selection : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.selection : MillenniumPalette.selection));
+    in-out property <color> selection-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.selection-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.selection-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.selection-ink : MillenniumPalette.selection-ink));
+    in-out property <color> stripe: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.stripe : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.stripe : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.stripe : MillenniumPalette.stripe));
+    // The tone the original paints a selected source-list row with.
+    in-out property <color> sidebar-selection: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.sidebar-selection : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.sidebar-selection : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.sidebar-selection : MillenniumPalette.sidebar-selection));
+    in-out property <color> tooltip-background: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.tooltip-background : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.tooltip-background : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.tooltip-background : MillenniumPalette.tooltip-background));
+    in-out property <color> tooltip-border: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.tooltip-border : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.tooltip-border : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.tooltip-border : MillenniumPalette.tooltip-border));
+    in-out property <color> tooltip-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.tooltip-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.tooltip-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.tooltip-ink : MillenniumPalette.tooltip-ink));
+    out property <length> padding: 12px;
+    out property <length> spacing: 10px;
+    in-out property <ColorScheme> widget-scheme: Tokens.theme-id == "eternal-dark" || Tokens.theme-id == "catppuccin-mocha" ? ColorScheme.dark : ColorScheme.light;
+}

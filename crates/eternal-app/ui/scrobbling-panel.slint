@@ -1,0 +1,59 @@
+import { Button } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+
+/// Basic scrobbling management surface.
+///
+/// Local listening capture is always private and on-device. External delivery
+/// has no connected provider yet; this panel keeps that distinction explicit
+/// instead of implying an external service connection.
+export component ScrobblingPanel inherits Rectangle {
+    callback closed();
+
+    width: 460px;
+    height: 300px;
+    background: Tokens.canvas;
+    border-width: 1px;
+    border-color: Tokens.divider;
+    border-radius: 8px;
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Text {
+            text: "Scrobbling";
+            color: Tokens.ink;
+            font-size: 18px;
+            font-weight: Tokens.font-weight-medium;
+        }
+        Text {
+            text: "Listening history and external delivery";
+            color: Tokens.accent;
+            font-size: 11px;
+            font-weight: Tokens.font-weight-medium;
+        }
+        Rectangle { height: 1px; background: Tokens.divider; }
+        HorizontalLayout {
+            height: 30px;
+            Text { text: "Local history"; color: Tokens.muted-ink; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: "On \u{00b7} private on this device"; color: Tokens.ink; vertical-alignment: center; }
+        }
+        HorizontalLayout {
+            height: 30px;
+            Text { text: "External delivery"; color: Tokens.muted-ink; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: "Not connected"; color: Tokens.muted-ink; vertical-alignment: center; }
+        }
+        Text {
+            text: "Eternal always records qualifying local plays privately. External artist profiles stay hidden until an owner-supplied application key exists; external delivery is a separate configured provider. No account token is stored here yet.";
+            color: Tokens.muted-ink;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end;
+            Button { text: "Close"; width: 80px; clicked => { root.closed(); } }
+        }
+    }
+}

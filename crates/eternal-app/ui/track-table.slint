@@ -1,0 +1,857 @@
+// Eternal's own track table.
+//
+// The stock table could not reach the original's density - its row carries a
+// 34 px minimum plus 9 px padding, about 41 logical px against the original's
+// 19 - and it reserves space in its header for a sort indicator, which elided
+// short titles like "Time". Owning the table sets all of it: the header height
+// and column widths come from the reference, the row height is the operator's
+// slightly roomier 22 px (see theme.slint), and the header fits its titles.
+//
+// Rows are placed by y rather than stacked in a layout. A scrolling container
+// that computes its own size feeds those sizes back to the window as layout
+// constraints, and the window then resizes itself to them - which is how a table
+// ends up choosing the window's dimensions. Placing each row at
+// `index * row-height - scroll` has no such coupling.
+//
+// Row zero of every row is the play status cell, which is why the column widths
+// start with 45 px.
+import { Tokens } from "theme.slint";
+import { TransportGlyph } from "transport-button.slint";
+import { ExplicitBadge } from "explicit-badge.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
+
+export component TrackTable inherits FocusScope {
+    min-width: 0px;
+    preferred-width: 0px;
+    in property <[[string]]> rows;
+    in property <bool> cd-mode: false;
+    /// Visible column identifiers in display order. The identifiers are the
+    /// original column indices, so hiding a column does not renumber the data.
+    in property <[int]> visible-columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    /// Hiding the header leaves the same column geometry and sorting in place;
+    /// it only gives the rows the header's height in short windows.
+    in property <bool> show-header: true;
+    /// Playlist detail uses a taller, artwork-led row and divider-only rhythm.
+    in property <bool> playlist-mode: false;
+    in property <[image]> row-artworks;
+    /// Rows whose recording is classified as explicit lyrics.
+    in property <[bool]> row-explicit;
+    in property <length> row-height: Tokens.row-height;
+    in property <[bool]> selected-rows;
+    callback selection-requested(int, bool, bool, bool);
+    in-out property <int> current-row: -1;
+    /// The row the player is on, or -1 when nothing is playing. The status cell
+    /// shows the playing mark there instead of the checked mark.
+    in property <int> playing-row: -1;
+    /// CD import results by row: 0 none, 1 imported, 2 failed. The CD page
+    /// clears this when the medium changes.
+    in property <[int]> row-status;
+    in property <bool> status-visible: false;
+    /// A row was pressed. The second argument says whether the press may count
+    /// as the first click of a double click (left button).
+    callback row-pointer(int, bool, Point);
+    /// A row became the current row.
+    callback row-selected(int);
+    callback rating-requested(int, int);
+    /// The payload for dragging the row into a playlist source.
+    pure callback drag-data(int) -> data-transfer;
+    in property <bool> drag-enabled: true;
+    private property <bool> drag-from-row: false;
+    in property <[int]> rating-stars;
+    /// The row under a right click, and where the click was in window space.
+    callback row-context-clicked(int, Point);
+    /// A header cell was clicked, with the table's column index.
+    callback header-clicked(int);
+    /// A header cell was right-clicked, with the table's column index and the
+    /// pointer position in window space.
+    callback header-context-clicked(int, Point);
+    /// A column was resized. The width is the column's logical width before
+    /// the window-fit scale, so it can be persisted exactly as the operator set
+    /// it rather than as it happened to look in one window size.
+    callback column-resized(int, length);
+    /// A metadata column was dragged to a new display slot. The second value is
+    /// the insertion slot before which the column should be placed.
+    callback column-reordered(int, int);
+    /// The column the table is sorted by (0 for none) and the direction, so the
+    /// header can show the original's arrow.
+    in property <int> sort-column: 0;
+    in property <bool> sort-ascending: true;
+
+    // The reference widths, with the play status column the original puts first.
+    // The array is mutable: a drag updates the base widths and the window-fit
+    // scale is applied on top, so the persisted value does not depend on the
+    // window's current size.
+    in-out property <[length]> column-widths: [45px, 28px, 200px, 59px, 125px, 125px, 80px, 79px, 45px, 150px, 150px, 50px, 130px, 70px, 80px, 90px, 70px, 70px, 80px, 100px, 100px, 50px, 50px, 130px, 180px, 80px, 70px, 100px, 100px, 90px, 200px];
+    private property <[length]> cd-column-widths: [45px, 28px, 300px, 59px, 125px, 125px, 80px];
+    private property <[int]> shown-columns: root.cd-mode
+        ? [0, 1, 2, 3, 4, 5, 6] : root.visible-columns;
+    private property <[length]> minimum-column-widths: [45px, 28px, 120px, 50px, 80px, 80px, 60px, 79px, 45px, 100px, 100px, 50px, 70px, 50px, 60px, 70px, 55px, 55px, 60px, 80px, 80px, 45px, 45px, 80px, 100px, 60px, 55px, 80px, 80px, 70px, 100px];
+    private property <length> column-total: root.shown-base-width(0) + root.shown-base-width(1)
+        + root.shown-base-width(2) + root.shown-base-width(3) + root.shown-base-width(4)
+        + root.shown-base-width(5) + root.shown-base-width(6) + root.shown-base-width(7)
+        + root.shown-base-width(8) + root.shown-base-width(9) + root.shown-base-width(10)
+        + root.shown-base-width(11) + root.shown-base-width(12) + root.shown-base-width(13)
+        + root.shown-base-width(14) + root.shown-base-width(15) + root.shown-base-width(16)
+        + root.shown-base-width(17) + root.shown-base-width(18) + root.shown-base-width(19)
+        + root.shown-base-width(20) + root.shown-base-width(21) + root.shown-base-width(22)
+        + root.shown-base-width(23) + root.shown-base-width(24) + root.shown-base-width(25)
+        + root.shown-base-width(26) + root.shown-base-width(27) + root.shown-base-width(28)
+        + root.shown-base-width(29) + root.shown-base-width(30);
+    // Keep columns readable in a narrow window instead of shrinking them
+    // without limit. Once the preferred scale would go below this floor, the
+    // table becomes horizontally scrollable rather than unreadably compressed.
+    private property <float> fit-scale: Math.max(0.85, Math.min(1.0, root.width / Math.max(1px, root.column-total)));
+    private property <length> table-content-width: Math.max(root.width, root.column-total * root.fit-scale);
+    out property <[string]> column-titles: root.cd-mode
+        ? ["", "", "Name", "Time", "Artist", "Album", "Genre"]
+        : ["", "", "Name", "Time", "Artist", "Album", "Genre", "Rating", "Plays",
+            "Album Artist", "Composer", "Year", "Codec", "Format", "Bitrate",
+            "Sample Rate", "Bit Depth", "Channels", "Size", "Date Added", "Date Modified",
+            "Track #", "Disc #", "Grouping", "Comments", "Compilation", "Skip Count",
+            "Last Skipped", "Last Played", "Album Rating", "Location"];
+    /// How far the rows are scrolled, in pixels. Clamped against the body height.
+    in-out property <length> scroll: 0px;
+    out property <length> scroll-limit: Math.max(0px, root.rows.length * root.row-height - body-list.height);
+    changed scroll-limit => { root.scroll = root.clamped-scroll(root.scroll); }
+    changed scroll => {
+        root.tooltip-visible = false;
+        if (root.hover-row != -1) { root.hover-row = -1; }
+        if (root.hover-column != -1) { root.hover-column = -1; }
+    }
+    changed cell-tooltip => { root.tooltip-visible = false; }
+    changed hover-row => { root.tooltip-visible = false; }
+    changed hover-column => { root.tooltip-visible = false; }
+    private property <int> pressed-header: -1;
+    private property <int> pressed-rating-row: -1;
+    private property <int> hover-row: -1;
+    private property <int> hover-column: -1;
+    private property <bool> tooltip-visible: false;
+    private property <bool> tooltip-column: root.hover-column >= 2
+        && root.display-index(root.hover-column) >= 0
+        && (root.cd-mode || root.hover-column != 7);
+    private property <string> cell-tooltip: root.hover-row >= 0
+        && root.hover-row < root.rows.length && root.tooltip-column
+        ? root.rows[root.hover-row][root.hover-column] : "";
+    private property <bool> cell-clipped: root.cell-tooltip != ""
+        && measure.preferred-width > root.column-width(root.hover-column)
+            - (root.hover-column < 2 ? 6px : 12px);
+    private property <int> resizing-column: -1;
+    private property <length> resize-start-x: 0px;
+    private property <length> resize-start-width: 0px;
+    private property <float> resize-scale: 1.0;
+    private property <int> reordering-column: -1;
+    private property <length> reorder-start-x: 0px;
+    private property <bool> reorder-active: false;
+    private property <int> reorder-insert: -1;
+    private property <length> rating-start: root.display-index(7) >= 0
+        ? root.columns-before(root.display-index(7)) : 0px;
+    private property <length> rating-padding: 8px * root.fit-scale;
+    private property <length> star-width: 13px * root.fit-scale;
+
+    /// A column's unscaled width before the window-fit scale.
+    pure function base-width(index: int) -> length {
+        return root.cd-mode ? root.cd-column-widths[index] : root.column-widths[index];
+    }
+
+    /// A column's displayed width after the window-fit scale.
+    pure function column-width(index: int) -> length {
+        return root.base-width(index) * root.fit-scale;
+    }
+
+    /// The original column identifier at a display position, or -1.
+    pure function shown-column(display: int) -> int {
+        if display >= 0 && display < root.shown-columns.length {
+            return root.shown-columns[display];
+        }
+        return -1;
+    }
+
+    pure function shown-base-width(display: int) -> length {
+        let column = root.shown-column(display);
+        return column >= 0 ? root.base-width(column) : 0px;
+    }
+
+    pure function shown-width(display: int) -> length {
+        let column = root.shown-column(display);
+        return column >= 0 ? root.column-width(column) : 0px;
+    }
+
+    /// The display position of an original column identifier, or -1.
+    pure function display-index(column: int) -> int {
+        if root.shown-column(0) == column { return 0; }
+        if root.shown-column(1) == column { return 1; }
+        if root.shown-column(2) == column { return 2; }
+        if root.shown-column(3) == column { return 3; }
+        if root.shown-column(4) == column { return 4; }
+        if root.shown-column(5) == column { return 5; }
+        if root.shown-column(6) == column { return 6; }
+        if root.shown-column(7) == column { return 7; }
+        if root.shown-column(8) == column { return 8; }
+        if root.shown-column(9) == column { return 9; }
+        if root.shown-column(10) == column { return 10; }
+        if root.shown-column(11) == column { return 11; }
+        if root.shown-column(12) == column { return 12; }
+        if root.shown-column(13) == column { return 13; }
+        if root.shown-column(14) == column { return 14; }
+        if root.shown-column(15) == column { return 15; }
+        if root.shown-column(16) == column { return 16; }
+        if root.shown-column(17) == column { return 17; }
+        if root.shown-column(18) == column { return 18; }
+        if root.shown-column(19) == column { return 19; }
+        if root.shown-column(20) == column { return 20; }
+        if root.shown-column(21) == column { return 21; }
+        if root.shown-column(22) == column { return 22; }
+        if root.shown-column(23) == column { return 23; }
+        if root.shown-column(24) == column { return 24; }
+        if root.shown-column(25) == column { return 25; }
+        if root.shown-column(26) == column { return 26; }
+        if root.shown-column(27) == column { return 27; }
+        if root.shown-column(28) == column { return 28; }
+        if root.shown-column(29) == column { return 29; }
+        if root.shown-column(30) == column { return 30; }
+        return -1;
+    }
+
+    /// The total displayed width of every visible column before `index`.
+    pure function columns-before(index: int) -> length {
+        if index <= 0 { return 0px; }
+        if index == 1 { return root.shown-width(0); }
+        if index == 2 { return root.shown-width(0) + root.shown-width(1); }
+        if index == 3 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2); }
+        if index == 4 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3); }
+        if index == 5 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4); }
+        if index == 6 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5); }
+        if index == 7 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6); }
+        if index == 8 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7); }
+        if index == 9 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8); }
+        if index == 10 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9); }
+        if index == 11 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10); }
+        if index == 12 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11); }
+        if index == 13 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12); }
+        if index == 14 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13); }
+        if index == 15 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14); }
+        if index == 16 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15); }
+        if index == 17 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16); }
+        if index == 18 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17); }
+        if index == 19 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18); }
+        if index == 20 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19); }
+        if index == 21 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20); }
+        if index == 22 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21); }
+        if index == 23 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22); }
+        if index == 24 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23); }
+        if index == 25 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23) + root.shown-width(24); }
+        if index == 26 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23) + root.shown-width(24) + root.shown-width(25); }
+        if index == 27 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23) + root.shown-width(24) + root.shown-width(25) + root.shown-width(26); }
+        if index == 28 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23) + root.shown-width(24) + root.shown-width(25) + root.shown-width(26) + root.shown-width(27); }
+        if index == 29 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23) + root.shown-width(24) + root.shown-width(25) + root.shown-width(26) + root.shown-width(27) + root.shown-width(28); }
+        if index == 30 { return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23) + root.shown-width(24) + root.shown-width(25) + root.shown-width(26) + root.shown-width(27) + root.shown-width(28) + root.shown-width(29); }
+        return root.shown-width(0) + root.shown-width(1) + root.shown-width(2) + root.shown-width(3) + root.shown-width(4) + root.shown-width(5) + root.shown-width(6) + root.shown-width(7) + root.shown-width(8) + root.shown-width(9) + root.shown-width(10) + root.shown-width(11) + root.shown-width(12) + root.shown-width(13) + root.shown-width(14) + root.shown-width(15) + root.shown-width(16) + root.shown-width(17) + root.shown-width(18) + root.shown-width(19) + root.shown-width(20) + root.shown-width(21) + root.shown-width(22) + root.shown-width(23) + root.shown-width(24) + root.shown-width(25) + root.shown-width(26) + root.shown-width(27) + root.shown-width(28) + root.shown-width(29) + root.shown-width(30);
+    }
+
+    pure function near-boundary(x: length, edge: length) -> bool {
+        // Six logical pixels is wide enough to hit without pixel-perfect
+        // aiming, while still leaving most of a header cell for sorting.
+        return x >= edge - 6px && x <= edge + 6px;
+    }
+
+    /// The insertion slot a reorder drag at `x` asks for, clamped to metadata
+    /// columns. Slot 2 is before the first metadata header; the visible length
+    /// is after the last one.
+    pure function insertion-at(x: length) -> int {
+        let column = root.column-at(x);
+        let display = root.display-index(column);
+        if display < 0 {
+            return x >= root.columns-before(root.shown-columns.length)
+                ? root.shown-columns.length : 2;
+        }
+        let middle = root.columns-before(display) + root.shown-width(display) / 2;
+        return Math.max(2, Math.min(x < middle ? display : display + 1,
+            root.shown-columns.length));
+    }
+
+    pure function stars-at(x: length) -> int {
+        return Math.clamp(1 + Math.floor((x - root.rating-start - root.rating-padding) / root.star-width), 0, 5);
+    }
+
+    horizontal := ScrollView {
+        width: root.width;
+        height: root.height;
+        content-width: root.table-content-width;
+        content-height: root.height;
+        horizontal-scrollbar-policy: ScrollBarPolicy.as-needed;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        table-content := Rectangle {
+            width: horizontal.content-width;
+            height: Math.max(0px, root.height - (root.table-content-width > root.width ? 14px : 0px));
+            VerticalLayout {
+                spacing: 0px;
+
+                header := Rectangle {
+                    visible: root.show-header;
+                    height: root.show-header ? Tokens.table-header-height : 0px;
+                    background: @linear-gradient(180deg, Tokens.chrome-top, Tokens.chrome);
+                    HorizontalLayout {
+                        spacing: 0px;
+                        for column[index] in root.shown-columns: Rectangle {
+                            width: root.column-width(column);
+                            background: root.reorder-active && column == root.reordering-column
+                                ? Tokens.sidebar-selection : transparent;
+                            Text {
+                                x: 8px;
+                                width: parent.width - (column == root.sort-column ? 24px : 12px);
+                                height: parent.height;
+                                text: root.column-titles[column];
+                                font-size: Tokens.body-font-size;
+                                font-weight: Tokens.font-weight-medium;
+                                color: Tokens.secondary-ink;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            // Header boundaries are part of the column contract: they
+                            // show where one field ends and the next begins, and the
+                            // same edge is the resize target.
+                            if index < root.shown-columns.length - 1: Rectangle {
+                                x: parent.width - 1px;
+                                y: 4px;
+                                width: 1px;
+                                height: parent.height - 8px;
+                                background: Tokens.divider;
+                            }
+                            // The original marks the sorted column with a small arrow
+                            // beside its title; the play status column has no title and
+                            // nothing to sort by.
+                            if column > 1 && column == root.sort-column: Path {
+                                x: parent.width - 14px;
+                                y: (parent.height - 6px) / 2;
+                                // A Path with a viewbox but no size fills its parent,
+                                // which made this arrow as tall as the header row.
+                                width: 8px;
+                                height: 6px;
+                                viewbox-width: 8;
+                                viewbox-height: 6;
+                                commands: root.sort-ascending ? "M 0 6 L 4 0 L 8 6 Z" : "M 0 0 L 4 6 L 8 0 Z";
+                                fill: Tokens.secondary-ink;
+                            }
+                        }
+                        // A trailing stretch keeps the table's maximum width unbounded: a
+                        // layout of fixed widths only would clamp the window to their sum.
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    // The reorder drop marker sits over the header, not in the
+                    // column layout, so it cannot change any column's width.
+                    if root.reorder-active && root.reorder-insert >= 0: Rectangle {
+                        x: root.columns-before(root.reorder-insert);
+                        y: 0px;
+                        width: 2px;
+                        height: parent.height;
+                        background: Tokens.accent;
+                    }
+                    // The reference's header has a single hairline under it.
+                    Rectangle {
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: Tokens.divider;
+                    }
+                }
+
+                // ListView only instantiates the rows that can be seen (and its
+                // own overscan), unlike a plain repeater which builds the whole
+                // library on every layout pass.
+                body-list := ListView {
+                    vertical-stretch: 1;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                    content-y: -root.clamped-scroll(root.scroll);
+                    changed content-y => {
+                        let s = root.clamped-scroll(-self.content-y);
+                        if (root.scroll != s) { root.scroll = s; }
+                    }
+                    for row[index] in root.rows: Rectangle {
+                        property <bool> is-selected: root.cd-mode ? index == root.current-row : (index < root.selected-rows.length && root.selected-rows[index]);
+                        property <bool> is-hovered: root.hover-row == index;
+                        property <bool> is-playing: index == root.playing-row;
+                        width: parent.width;
+                        height: root.row-height;
+                        background: is-selected
+                            ? Tokens.selection
+                            : (is-hovered ? Tokens.sidebar-selection
+                            : (!root.playlist-mode && mod(index, 2) == 1 ? Tokens.stripe : transparent));
+                        if root.playlist-mode: Rectangle {
+                            y: parent.height - 1px;
+                            width: parent.width;
+                            height: 1px;
+                            background: Tokens.divider;
+                            opacity: 0.42;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 0px;
+                            for column[position] in root.shown-columns: Rectangle {
+                                width: root.column-width(column);
+                                background: transparent;
+                                // The status cell shows the player's mark while this row
+                                // is playing, and the track number otherwise; the
+                                // original right-aligns the numbers.
+                                if column == 0 && is-playing: TransportGlyph {
+                                    kind: "play";
+                                    ink: is-selected ? Tokens.selection-ink : Tokens.ink;
+                                    x: 8px;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                                if column == 1 && root.cd-mode && root.status-visible && index < root.row-status.length && root.row-status[index] != 0: Text {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: root.row-status[index] == 1 ? "✓" : "×";
+                                    color: root.row-status[index] == 1 ? Tokens.success-ink : Tokens.danger-ink;
+                                    font-size: 15px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                if !root.cd-mode && column == 7: Rectangle {
+                                    private property <int> stars: root.pressed-rating-row == index
+                                        ? root.stars-at(input.mouse-x) : root.rating-stars[index];
+                                    for star in 5: Text {
+                                        x: root.rating-padding + star * root.star-width;
+                                        width: root.star-width;
+                                        height: parent.height;
+                                        text: star < parent.stars ? "★" : "☆";
+                                        font-size: Tokens.body-font-size;
+                                        color: is-selected ? Tokens.selection-ink
+                                            : (star < parent.stars ? Tokens.ink : Tokens.muted-ink);
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                if root.playlist-mode && column == 2 && index < root.row-artworks.length: Image {
+                                    x: 8px;
+                                    y: (parent.height - 32px) / 2;
+                                    width: 32px;
+                                    height: 32px;
+                                    source: root.row-artworks[index];
+                                    image-fit: cover;
+                                }
+                                if (root.cd-mode || column != 7) && !(column == 0 && is-playing) && !(column == 1 && root.cd-mode && root.status-visible && index < root.row-status.length && root.row-status[index] != 0): Text {
+                                    x: root.playlist-mode && column == 2 ? 48px : (column < 2 ? 4px : 8px);
+                                    width: parent.width - (root.playlist-mode && column == 2 ? 56px : (column < 2 ? 6px : 12px))
+                                        - (column == 2 && index < root.row-explicit.length && root.row-explicit[index] ? 17px : 0px);
+                                    height: parent.height;
+                                    text: row[column];
+                                    font-size: Tokens.body-font-size;
+                                    color: is-selected ? Tokens.selection-ink : Tokens.ink;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: column == 0 ? right : left;
+                                    overflow: elide;
+                                }
+                                if column == 2 && index < root.row-explicit.length && root.row-explicit[index]: ExplicitBadge {
+                                    x: parent.width - 18px;
+                                    y: (parent.height - 14px) / 2;
+                                    ink: is-selected ? Tokens.selection-ink : Tokens.muted-ink;
+                                }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                    }
+                }
+            }
+
+            // All pointer input goes through one area over the rows: the row is worked
+            // out from the place, which keeps selection, double-click detection and wheel
+            // scrolling in one place instead of one area per row.
+            // One area for the whole table, header included: the column is worked out
+            // from the x position and the row from the y, so a header click cannot be
+            // lost to a per-cell touch area that is covered by something else.
+            drag := DragArea {
+                enabled: root.drag-enabled && root.drag-from-row;
+                allow-copy: true;
+                data: root.drag-data(root.current-row);
+                input := TouchArea {
+                    width: parent.width;
+                    height: parent.height;
+                    mouse-cursor: root.reorder-active ? move
+                        : (root.resizing-column >= 0
+                        || (self.mouse-y < header.height && root.boundary-at(self.mouse-x) >= 0)
+                        ? col-resize
+                        : (self.mouse-y < header.height && root.column-at(self.mouse-x) > 1 ? pointer : default));
+
+                    pointer-event(event) => {
+                        let in-header = self.mouse-y < header.height;
+                        if (event.kind == PointerEventKind.down) {
+                            root.drag-from-row = event.button == PointerEventButton.left && !in-header;
+                            root.pressed-rating-row = -1;
+                            root.tooltip-visible = false;
+                            root.hover-row = -1;
+                            root.hover-column = -1;
+                            let boundary = event.button == PointerEventButton.left && in-header
+                                ? root.boundary-at(self.mouse-x) : -1;
+                            root.resizing-column = boundary;
+                            root.reordering-column = -1;
+                            root.reorder-active = false;
+                            root.reorder-insert = -1;
+                            if (boundary >= 0) {
+                                root.resize-start-x = self.mouse-x;
+                                root.resize-start-width = root.column-widths[boundary];
+                                root.resize-scale = root.fit-scale;
+                                root.pressed-header = -1;
+                            } else {
+                                let header-column = event.button == PointerEventButton.left && in-header
+                                    ? root.column-at(self.mouse-x) : -1;
+                                root.pressed-header = header-column;
+                                if (event.button == PointerEventButton.left && in-header && header-column >= 2) {
+                                    root.reordering-column = header-column;
+                                    root.reorder-start-x = self.mouse-x;
+                                }
+                            }
+                        }
+                        if (event.kind == PointerEventKind.move && root.resizing-column >= 0) {
+                            let column = root.resizing-column;
+                            let width = Math.max(
+                                root.minimum-column-widths[column],
+                                root.resize-start-width + (self.mouse-x - root.resize-start-x) / root.resize-scale);
+                            root.column-widths = [
+                                column == 0 ? width : root.column-widths[0],
+                                column == 1 ? width : root.column-widths[1],
+                                column == 2 ? width : root.column-widths[2],
+                                column == 3 ? width : root.column-widths[3],
+                                column == 4 ? width : root.column-widths[4],
+                                column == 5 ? width : root.column-widths[5],
+                                column == 6 ? width : root.column-widths[6],
+                                column == 7 ? width : root.column-widths[7],
+                                column == 8 ? width : root.column-widths[8],
+                                column == 9 ? width : root.column-widths[9],
+                                column == 10 ? width : root.column-widths[10],
+                                column == 11 ? width : root.column-widths[11],
+                                column == 12 ? width : root.column-widths[12],
+                                column == 13 ? width : root.column-widths[13],
+                                column == 14 ? width : root.column-widths[14],
+                                column == 15 ? width : root.column-widths[15],
+                                column == 16 ? width : root.column-widths[16],
+                                column == 17 ? width : root.column-widths[17],
+                                column == 18 ? width : root.column-widths[18],
+                                column == 19 ? width : root.column-widths[19],
+                                column == 20 ? width : root.column-widths[20],
+                                column == 21 ? width : root.column-widths[21],
+                                column == 22 ? width : root.column-widths[22],
+                                column == 23 ? width : root.column-widths[23],
+                                column == 24 ? width : root.column-widths[24],
+                                column == 25 ? width : root.column-widths[25],
+                                column == 26 ? width : root.column-widths[26],
+                                column == 27 ? width : root.column-widths[27],
+                                column == 28 ? width : root.column-widths[28],
+                                column == 29 ? width : root.column-widths[29],
+                                column == 30 ? width : root.column-widths[30],
+                            ];
+                        }
+                        if (event.kind == PointerEventKind.move && root.reordering-column >= 0 && self.pressed) {
+                            if (!root.reorder-active && Math.abs(self.mouse-x - root.reorder-start-x) > 8px) {
+                                root.reorder-active = true;
+                            }
+                            if (root.reorder-active) {
+                                root.reorder-insert = root.insertion-at(self.mouse-x);
+                            }
+                        }
+                        if (event.kind == PointerEventKind.move) {
+                            let hovered = Math.floor((self.mouse-y - body-list.y - body-list.content-y) / root.row-height);
+                            let hovered-column = root.column-at(self.mouse-x);
+                            let valid = !in-header && !self.pressed && !root.reorder-active && hovered >= 0
+                                && hovered < root.rows.length && hovered-column >= 0;
+                            root.hover-row = valid ? hovered : -1;
+                            root.hover-column = valid ? hovered-column : -1;
+                        }
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right && in-header && root.resizing-column < 0) {
+                            let column = root.column-at(self.mouse-x);
+                            if (column >= 0) {
+                                root.header-context-clicked(column, {
+                                    x: self.absolute-position.x + self.mouse-x,
+                                    y: self.absolute-position.y + self.mouse-y,
+                                });
+                            }
+                        }
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right && !in-header && root.resizing-column < 0) {
+                            let row = Math.floor((self.mouse-y - body-list.y - body-list.content-y) / root.row-height);
+                            if (row >= 0 && row < root.rows.length) {
+                                root.current-row = row;
+                                root.selection-requested(row, false, false, true);
+                                root.row-selected(row);
+                                root.row-context-clicked(row, {
+                                    x: self.absolute-position.x + self.mouse-x,
+                                    y: self.absolute-position.y + self.mouse-y,
+                                });
+                            }
+                        }
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left && !in-header && root.resizing-column < 0) {
+                            let row = Math.floor((self.mouse-y - body-list.y - body-list.content-y) / root.row-height);
+                            if (row >= 0 && row < root.rows.length) {
+                                root.pressed-rating-row = !root.cd-mode && root.column-at(self.mouse-x) == 7
+                                    && !event.modifiers.control && !event.modifiers.meta && !event.modifiers.shift
+                                    && !event.modifiers.alt ? row : -1;
+                                root.current-row = row;
+                                root.selection-requested(row, event.modifiers.control || event.modifiers.meta, event.modifiers.shift, false);
+                                root.row-selected(row);
+                            } else if (!event.modifiers.control && !event.modifiers.shift) {
+                                root.current-row = -1;
+                                root.selection-requested(-3, false, false, false);
+                            }
+                        }
+                        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                            if (root.resizing-column >= 0) {
+                                let column = root.resizing-column;
+                                let width = root.column-widths[column];
+                                root.resizing-column = -1;
+                                root.column-resized(column, width);
+                            } else if (root.reorder-active) {
+                                let column = root.reordering-column;
+                                let insert = root.reorder-insert;
+                                root.reorder-active = false;
+                                root.reordering-column = -1;
+                                root.reorder-insert = -1;
+                                if (column >= 0 && insert >= 0) {
+                                    root.column-reordered(column, insert);
+                                }
+                            } else if (in-header) {
+                                let column = root.column-at(self.mouse-x);
+                                if (column > 1 && column == root.pressed-header) {
+                                    root.header-clicked(column);
+                                }
+                            } else {
+                                let row = Math.floor((self.mouse-y - body-list.y - body-list.content-y) / root.row-height);
+                                if (row >= 0 && row < root.rows.length) {
+                                    if (root.pressed-rating-row >= 0) {
+                                        root.row-pointer(row, false, { x: self.mouse-x, y: self.mouse-y });
+                                        if (row == root.pressed-rating-row) {
+                                            root.rating-requested(row, root.stars-at(self.mouse-x));
+                                        }
+                                    } else {
+                                        root.row-pointer(row, event.button == PointerEventButton.left && !event.modifiers.control && !event.modifiers.shift && !event.modifiers.meta, { x: self.mouse-x, y: self.mouse-y });
+                                    }
+                                }
+                            }
+                        }
+                        if (event.kind == PointerEventKind.cancel) {
+                            let was-resizing = root.resizing-column >= 0;
+                            root.resizing-column = -1;
+                            root.reordering-column = -1;
+                            root.reorder-active = false;
+                            root.reorder-insert = -1;
+                            root.pressed-header = -1;
+                            root.pressed-rating-row = -1;
+                            root.hover-row = -1;
+                            root.hover-column = -1;
+                            if (!was-resizing) {
+                                root.row-pointer(root.current-row, false, { x: self.mouse-x, y: self.mouse-y });
+                            }
+                        }
+                        if (event.kind == PointerEventKind.up) {
+                            root.pressed-header = -1;
+                            root.pressed-rating-row = -1;
+                            root.reordering-column = -1;
+                            root.reorder-active = false;
+                            root.reorder-insert = -1;
+                        }
+                    }
+
+                    changed has-hover => {
+                        if (!self.has-hover) {
+                            root.hover-row = -1;
+                            root.hover-column = -1;
+                        }
+                    }
+
+                    scroll-event(event) => {
+                        // Let the ListView handle vertical scrolling natively.
+                        reject
+                    }
+                }
+            }
+        }
+    }
+
+    // One hidden measurement element for the cell under the pointer. The
+    // visible cell elides, but its full text is still available here to decide
+    // whether a tooltip is warranted and how wide it should be.
+    measure := Text {
+        x: -10000px;
+        y: 0px;
+        width: 1000px;
+        height: root.row-height;
+        text: root.cell-tooltip;
+        font-size: Tokens.body-font-size;
+        font-weight: Tokens.font-weight-regular;
+        opacity: 0;
+    }
+
+    // A clipped cell reveals its full value after a deliberate hover. The
+    // tooltip is drawn once at table level, not per cell, and follows the
+    // hovered row while the pointer stays still.
+    if root.tooltip-visible && root.cell-tooltip != "": Rectangle {
+        x: Math.max(4px, Math.min(root.columns-before(root.display-index(root.hover-column)) + 8px,
+            root.width - tooltip-label.preferred-width - 20px));
+        y: Math.max(4px, Math.min(body-list.y + root.hover-row * root.row-height
+            - root.scroll + root.row-height + 2px, root.height - 26px));
+        width: tooltip-label.preferred-width + 16px;
+        height: 22px;
+        background: Tokens.tooltip-background;
+        border-width: 1px;
+        border-color: Tokens.tooltip-border;
+        border-radius: 3px;
+        tooltip-label := Text {
+            x: 8px;
+            y: 1px;
+            text: root.cell-tooltip;
+            color: Tokens.tooltip-ink;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+
+    Timer {
+        interval: 700ms;
+        running: root.cell-clipped && !root.tooltip-visible;
+        triggered => { root.tooltip-visible = true; }
+    }
+
+    // Arrow keys move the current row and keep it visible, the way a table does.
+    key-pressed(event) => {
+        root.tooltip-visible = false;
+        root.hover-row = -1;
+        root.hover-column = -1;
+        if (event.modifiers.control && event.text.to-lowercase() == "a") {
+            root.selection-requested(-2, false, false, false); return accept;
+        }
+        if event.modifiers.control || event.modifiers.alt || event.modifiers.meta { return reject; }
+        let page = Math.max(1, Math.floor(body-list.height / root.row-height) - 1);
+        let is-home = event.text == Key.Home;
+        let is-end = event.text == Key.End;
+        let step = event.text == Key.DownArrow ? 1
+            : (event.text == Key.UpArrow ? -1
+            : (event.text == Key.PageDown ? page
+            : (event.text == Key.PageUp ? 0 - page : 0)));
+        if (!is-home && !is-end && step == 0) {
+            return reject;
+        }
+        if (root.rows.length == 0) { return accept; }
+        if (is-home || is-end) {
+            root.jump-to(is-home ? 0 : root.rows.length - 1, event.modifiers.shift);
+            return accept;
+        }
+        let row = Math.max(0, Math.min(root.rows.length - 1, root.current-row + step));
+        root.current-row = row;
+        root.selection-requested(row, false, event.modifiers.shift, false);
+        root.row-selected(row);
+        let row-top = row * root.row-height;
+        if (row-top < root.scroll) {
+            root.scroll = row-top;
+        } else if (row-top + root.row-height > root.scroll + body-list.height) {
+            root.scroll = clamped-scroll(row-top + root.row-height - body-list.height);
+        }
+        accept
+    }
+
+    /// Move the current row to an absolute position and keep it visible.
+    public function jump-to(row: int, extend: bool) {
+        if (root.rows.length == 0) { return; }
+        let target = Math.max(0, Math.min(root.rows.length - 1, row));
+        root.current-row = target;
+        root.selection-requested(target, false, extend, false);
+        if (target == 0) {
+            root.scroll = 0px;
+        } else if (target == root.rows.length - 1) {
+            root.scroll = root.scroll-limit;
+        } else {
+            let row-top = target * root.row-height;
+            if (row-top < root.scroll) {
+                root.scroll = row-top;
+            } else if (row-top + root.row-height > root.scroll + body-list.height) {
+                root.scroll = clamped-scroll(row-top + root.row-height - body-list.height);
+            }
+        }
+    }
+
+    /// The original column identifier at this x, or -1 past the last visible one.
+    ///
+    /// Written as explicit comparisons against the running total of the visible
+    /// widths because a Slint function cannot loop. `columns-before` uses the
+    /// same widths the cells use, so a click follows hidden and resized columns.
+    pure function column-at(x: length) -> int {
+        if x < 0px { return -1; }
+        if x < root.columns-before(1) { return root.shown-column(0); }
+        if x < root.columns-before(2) { return root.shown-column(1); }
+        if x < root.columns-before(3) { return root.shown-column(2); }
+        if x < root.columns-before(4) { return root.shown-column(3); }
+        if x < root.columns-before(5) { return root.shown-column(4); }
+        if x < root.columns-before(6) { return root.shown-column(5); }
+        if x < root.columns-before(7) { return root.shown-column(6); }
+        if x < root.columns-before(8) { return root.shown-column(7); }
+        if x < root.columns-before(9) { return root.shown-column(8); }
+        if x < root.columns-before(10) { return root.shown-column(9); }
+        if x < root.columns-before(11) { return root.shown-column(10); }
+        if x < root.columns-before(12) { return root.shown-column(11); }
+        if x < root.columns-before(13) { return root.shown-column(12); }
+        if x < root.columns-before(14) { return root.shown-column(13); }
+        if x < root.columns-before(15) { return root.shown-column(14); }
+        if x < root.columns-before(16) { return root.shown-column(15); }
+        if x < root.columns-before(17) { return root.shown-column(16); }
+        if x < root.columns-before(18) { return root.shown-column(17); }
+        if x < root.columns-before(19) { return root.shown-column(18); }
+        if x < root.columns-before(20) { return root.shown-column(19); }
+        if x < root.columns-before(21) { return root.shown-column(20); }
+        if x < root.columns-before(22) { return root.shown-column(21); }
+        if x < root.columns-before(23) { return root.shown-column(22); }
+        if x < root.columns-before(24) { return root.shown-column(23); }
+        if x < root.columns-before(25) { return root.shown-column(24); }
+        if x < root.columns-before(26) { return root.shown-column(25); }
+        if x < root.columns-before(27) { return root.shown-column(26); }
+        if x < root.columns-before(28) { return root.shown-column(27); }
+        if x < root.columns-before(29) { return root.shown-column(28); }
+        if x < root.columns-before(30) { return root.shown-column(29); }
+        if x < root.columns-before(31) { return root.shown-column(30); }
+        return -1;
+    }
+
+    /// The original column whose right edge is under this x, or -1. This is
+    /// deliberately narrower than a cell: dragging anywhere near the boundary
+    /// begins a resize, while a click elsewhere in the header still sorts.
+    pure function boundary-at(x: length) -> int {
+        if (root.cd-mode || x < 0px) { return -1; }
+        if root.near-boundary(x, root.columns-before(1)) { return root.shown-column(0); }
+        if root.near-boundary(x, root.columns-before(2)) { return root.shown-column(1); }
+        if root.near-boundary(x, root.columns-before(3)) { return root.shown-column(2); }
+        if root.near-boundary(x, root.columns-before(4)) { return root.shown-column(3); }
+        if root.near-boundary(x, root.columns-before(5)) { return root.shown-column(4); }
+        if root.near-boundary(x, root.columns-before(6)) { return root.shown-column(5); }
+        if root.near-boundary(x, root.columns-before(7)) { return root.shown-column(6); }
+        if root.near-boundary(x, root.columns-before(8)) { return root.shown-column(7); }
+        if root.near-boundary(x, root.columns-before(9)) { return root.shown-column(8); }
+        if root.near-boundary(x, root.columns-before(10)) { return root.shown-column(9); }
+        if root.near-boundary(x, root.columns-before(11)) { return root.shown-column(10); }
+        if root.near-boundary(x, root.columns-before(12)) { return root.shown-column(11); }
+        if root.near-boundary(x, root.columns-before(13)) { return root.shown-column(12); }
+        if root.near-boundary(x, root.columns-before(14)) { return root.shown-column(13); }
+        if root.near-boundary(x, root.columns-before(15)) { return root.shown-column(14); }
+        if root.near-boundary(x, root.columns-before(16)) { return root.shown-column(15); }
+        if root.near-boundary(x, root.columns-before(17)) { return root.shown-column(16); }
+        if root.near-boundary(x, root.columns-before(18)) { return root.shown-column(17); }
+        if root.near-boundary(x, root.columns-before(19)) { return root.shown-column(18); }
+        if root.near-boundary(x, root.columns-before(20)) { return root.shown-column(19); }
+        if root.near-boundary(x, root.columns-before(21)) { return root.shown-column(20); }
+        if root.near-boundary(x, root.columns-before(22)) { return root.shown-column(21); }
+        if root.near-boundary(x, root.columns-before(23)) { return root.shown-column(22); }
+        if root.near-boundary(x, root.columns-before(24)) { return root.shown-column(23); }
+        if root.near-boundary(x, root.columns-before(25)) { return root.shown-column(24); }
+        if root.near-boundary(x, root.columns-before(26)) { return root.shown-column(25); }
+        if root.near-boundary(x, root.columns-before(27)) { return root.shown-column(26); }
+        if root.near-boundary(x, root.columns-before(28)) { return root.shown-column(27); }
+        if root.near-boundary(x, root.columns-before(29)) { return root.shown-column(28); }
+        if root.near-boundary(x, root.columns-before(30)) { return root.shown-column(29); }
+        if root.near-boundary(x, root.columns-before(31)) { return root.shown-column(30); }
+        return -1;
+    }
+
+    // A scroll position that keeps the rows inside the body.
+    pure function clamped-scroll(wanted: length) -> length {
+        let limit = root.scroll-limit;
+        return Math.max(0px, Math.min(wanted, limit));
+    }
+}
+
+

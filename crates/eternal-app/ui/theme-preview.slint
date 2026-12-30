@@ -1,0 +1,99 @@
+// A non-interactive specimen of the desktop player.
+//
+// It uses the same semantic tokens and transport glyphs as the real toolbar,
+// but it owns no playback state, calls no callbacks and has no touch areas.
+// The sample metadata and cover are fixed so a palette can be compared without
+// opening a library or loading artwork from the network.
+import { Tokens } from "theme.slint";
+import { TransportGlyph } from "transport-button.slint";
+
+export component ThemePreview inherits Rectangle {
+    accessible-role: image;
+    accessible-label: "Theme preview. Decorative sample player; playback controls are not active.";
+
+    background: Tokens.canvas;
+    border-width: 1px;
+    border-color: Tokens.divider;
+    border-radius: 5px;
+    clip: true;
+
+    // A small fixed specimen artwork drawn from the theme itself. It is not a
+    // real release cover, so no external artwork or licence is involved.
+    Rectangle {
+        x: 12px;
+        y: 12px;
+        width: 64px;
+        height: 64px;
+        border-radius: 3px;
+        clip: true;
+        background: @linear-gradient(135deg, Tokens.accent, Tokens.lcd-top);
+        Rectangle {
+            x: 10px;
+            y: 10px;
+            width: 44px;
+            height: 44px;
+            border-radius: 22px;
+            border-width: 2px;
+            border-color: Tokens.accent-ink;
+            background: transparent;
+        }
+        Rectangle {
+            x: 29px;
+            y: 29px;
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: Tokens.accent-ink;
+        }
+    }
+
+    VerticalLayout {
+        x: 88px;
+        y: 12px;
+        width: parent.width - 100px;
+        height: parent.height - 24px;
+        spacing: 2px;
+
+        Text {
+            text: "Night Signal";
+            color: Tokens.ink;
+            font-size: 13px;
+            font-weight: Tokens.font-weight-medium;
+            overflow: elide;
+        }
+        Text {
+            text: "The Meridian";
+            color: Tokens.secondary-ink;
+            font-size: 11px;
+            overflow: elide;
+        }
+        Text {
+            text: "Afterglow";
+            color: Tokens.muted-ink;
+            font-size: 10px;
+            overflow: elide;
+        }
+        Rectangle { height: 4px; background: transparent; }
+        // The groove and its played portion. Decorative only.
+        Rectangle {
+            width: parent.width;
+            height: 3px;
+            border-radius: 1.5px;
+            background: Tokens.divider;
+            Rectangle {
+                width: parent.width * 0.38;
+                height: 3px;
+                border-radius: 1.5px;
+                background: Tokens.accent;
+            }
+        }
+        Rectangle { height: 2px; background: transparent; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            TransportGlyph { kind: "previous"; ink: Tokens.secondary-ink; }
+            TransportGlyph { kind: "play"; ink: Tokens.ink; }
+            TransportGlyph { kind: "next"; ink: Tokens.secondary-ink; }
+        }
+    }
+}

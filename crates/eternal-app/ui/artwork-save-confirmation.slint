@@ -1,0 +1,40 @@
+import { Button } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+
+export component ArtworkSaveConfirmation inherits FocusScope {
+    in property <int> count;
+    in property <string> song;
+    callback decided(bool);
+    accessible-role: groupbox;
+    accessible-label: "Save artwork changes?";
+    init => { keep.focus(); }
+    key-pressed(event) => {
+        if event.text == Key.Escape { root.decided(false); return accept; }
+        if event.text == Key.Tab {
+            if save.has-focus { keep.focus(); } else { save.focus(); }
+            return accept;
+        }
+        if event.text == Key.Return { root.decided(save.has-focus); return accept; }
+        reject
+    }
+    Rectangle {
+        width: parent.width; height: parent.height;
+        background: Tokens.canvas; border-radius: 6px;
+        border-width: 1px; border-color: Tokens.divider;
+        VerticalLayout {
+            padding: 20px; spacing: 12px;
+            Text { text: "Save artwork changes?"; font-size: 17px; font-weight: Tokens.font-weight-bold; color: Tokens.ink; }
+            Text { text: root.song; wrap: word-wrap; color: Tokens.ink; }
+            Text {
+                text: root.count == 1 ? "One existing image will be removed or replaced in this song." : root.count + " existing images will be removed or replaced in this song.";
+                wrap: word-wrap; color: Tokens.caution-ink;
+            }
+            Text { text: "The audio is kept. Choose Keep Editing to return without saving."; wrap: word-wrap; color: Tokens.muted-ink; }
+            HorizontalLayout {
+                alignment: end; spacing: 8px;
+                keep := Button { text: "Keep Editing"; clicked => { root.decided(false); } }
+                save := Button { text: "Save Changes"; clicked => { root.decided(true); } }
+            }
+        }
+    }
+}

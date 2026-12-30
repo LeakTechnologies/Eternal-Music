@@ -1,0 +1,63 @@
+// The player's display while nothing is playing.
+//
+// The wordmark is deliberately static for now. The LCD is the intended home for
+// the owner's later LED-animation concept, so the idle state lives in its own
+// component: the animation can replace the body here without touching the
+// transport strip or the now-playing layout.
+import { Tokens } from "theme.slint";
+
+export component IdleDisplay inherits Rectangle {
+    in property <string> wordmark: "ETERNAL";
+    in property <color> wordmark-ink: Tokens.lcd-wordmark;
+    // The LCD is at least 260 logical pixels wide in practice, which fits the
+    // seven large letters and their tracking with room to spare. The size is
+    // fixed rather than derived from this component's width: a width-dependent
+    // font size feeds back into the text's preferred size and loops the layout.
+    private property <length> wordmark-size: 30px;
+    private property <length> wordmark-tracking: 6px;
+    private property <int> wordmark-weight: 400;
+    // Tracked text includes spacing after the final glyph in its measured
+    // advance. Centre the visible lettering, not that extra trailing space.
+    // Michroma's end side bearings account for about one additional pixel
+    // at this size (measured ink centre is 2.06px left of the line centre).
+    private property <length> wordmark-optical-x: root.wordmark-tracking / 2 - 1px;
+    // Michroma's hhea ascent/descent (2368/-544) and cap height (1536)
+    // place capitals 2.11px below the line-box centre at 30px. Lift the
+    // wordmark to centre the visible capitals on the LCD, not its line box.
+    private property <length> wordmark-optical-y: -2px;
+
+    background: transparent;
+    accessible-role: image;
+    accessible-label: root.wordmark;
+
+    // A lighter copy one pixel down reads as the engraved edge of lit lettering
+    // recessed into the LCD. Both copies are decorative; the container above
+    // carries the accessible name so the wordmark is announced once.
+    Text {
+        x: root.wordmark-optical-x; y: root.wordmark-optical-y + 1px;
+        width: parent.width; height: parent.height;
+        text: root.wordmark;
+        color: Tokens.lcd-wordmark-highlight;
+        font-family: Tokens.lcd-wordmark-family;
+        font-size: root.wordmark-size;
+        font-weight: root.wordmark-weight;
+        letter-spacing: root.wordmark-tracking;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    Text {
+        x: root.wordmark-optical-x;
+        y: root.wordmark-optical-y;
+        width: parent.width; height: parent.height;
+        text: root.wordmark;
+        color: root.wordmark-ink;
+        font-family: Tokens.lcd-wordmark-family;
+        font-size: root.wordmark-size;
+        font-weight: root.wordmark-weight;
+        letter-spacing: root.wordmark-tracking;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}

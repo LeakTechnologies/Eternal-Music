@@ -1,0 +1,270 @@
+// The preferences dialog the original opens from Edit > Preferences.
+//
+// It is drawn inside the window rather than in a second one: the settings it
+// holds are the ones the Settings menu already carries, and a separate window
+// would need its own geometry, its own focus handling and its own restore rule
+// before it could be shown. The panel keeps the menu as the mechanism and gives
+// the same switches a place that looks like the original's dialog.
+//
+// Appearance is deliberately a catalogue, not a set of colour pickers. The
+// filter changes only which variants are listed; it never changes the applied
+// theme.
+import { Button, CheckBox, ComboBox } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+import { ThemePreview } from "theme-preview.slint";
+
+export component PreferencesPanel inherits FocusScope {
+    in property <bool> menu-bar-shown: true;
+    in property <bool> show-album-year: true;
+    in property <string> feature-billing: "feat.";
+    in property <bool> discord-presence: false;
+    in property <string> font-choice: "roboto";
+    in property <string> accent-choice: "itunes";
+    in property <string> theme-choice: "millennium";
+    in property <string> album-lava-choice: "selected";
+    in property <[string]> theme-options;
+    in-out property <int> theme-selected: 0;
+    callback theme-index-changed(int);
+    in property <[string]> font-options;
+    in-out property <int> font-selected: 0;
+    callback font-index-changed(int);
+    /// The setting the operator changed, in the same identifiers the menu uses,
+    /// so one handler serves both.
+    callback preference-changed(string);
+    callback closed();
+    callback open-lastfm();
+
+    width: 600px;
+    height: 700px;
+    private property <int> focus-index: 6;
+
+    init => { done.focus(); }
+
+    function focus-current() {
+        if (root.focus-index == 0) { menu-toggle.focus(); }
+        if (root.focus-index == 1) { font-select.focus(); }
+        if (root.focus-index == 2) { theme-accent.focus(); }
+        if (root.focus-index == 3) { system-accent.focus(); }
+        if (root.focus-index == 4) { appearance.focus(); }
+        if (root.focus-index == 5) { show-year.focus(); }
+        if (root.focus-index == 6) { done.focus(); }
+    }
+
+    pure function choice-disabled(index: int) -> bool {
+        return (index == 2 && root.accent-choice == "system")
+            || (index == 3 && root.accent-choice != "system");
+    }
+
+    pure function focus-visible(index: int) -> bool {
+        return index >= 0 && index <= 6;
+    }
+
+    function next-focus(step: int) {
+        root.focus-index = mod(root.focus-index + step + 7, 7);
+        if (!root.focus-visible(root.focus-index) || root.choice-disabled(root.focus-index)) {
+            root.focus-index = mod(root.focus-index + step + 7, 7);
+        }
+        if (!root.focus-visible(root.focus-index) || root.choice-disabled(root.focus-index)) {
+            root.focus-index = mod(root.focus-index + step + 7, 7);
+        }
+        if (!root.focus-visible(root.focus-index) || root.choice-disabled(root.focus-index)) {
+            root.focus-index = mod(root.focus-index + step + 7, 7);
+        }
+        root.focus-current();
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.Escape) { root.closed(); return accept; }
+        if (event.text == Key.Tab) {
+            let current = menu-toggle.has-focus ? 0
+                : (font-select.has-focus ? 1
+                : (theme-accent.has-focus ? 2
+                : (system-accent.has-focus ? 3
+                : (appearance.has-focus ? 4
+                : (show-year.has-focus ? 5 : 6)))));
+            root.focus-index = current;
+            root.next-focus(event.modifiers.shift ? -1 : 1);
+            return accept;
+        }
+        return accept;
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: Tokens.divider;
+        border-radius: 6px;
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+
+        Text {
+            text: "Preferences";
+            font-size: 15px;
+            font-weight: Tokens.font-weight-medium;
+            color: Tokens.ink;
+        }
+
+        Text {
+            text: "Appearance";
+            font-size: 12px;
+            font-weight: Tokens.font-weight-medium;
+            color: Tokens.secondary-ink;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Theme"; width: 92px; color: Tokens.ink; vertical-alignment: center; }
+            appearance := ComboBox {
+                model: root.theme-options;
+                current-index <=> root.theme-selected;
+                changed current-index => {
+                    if (self.current-index >= 0) { root.theme-index-changed(self.current-index); }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: "Current: " + (root.theme-selected >= 0 && root.theme-selected < root.theme-options.length
+                    ? root.theme-options[root.theme-selected] : "");
+                color: Tokens.muted-ink;
+                vertical-alignment: center;
+            }
+        }
+
+        ThemePreview {
+            height: 92px;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Interface font"; width: 130px; color: Tokens.ink; vertical-alignment: center; }
+            font-select := ComboBox {
+                model: root.font-options;
+                current-index <=> root.font-selected;
+                changed current-index => {
+                    if (self.current-index >= 0) { root.font-index-changed(self.current-index); }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: "Current: " + (root.font-selected >= 0 && root.font-selected < root.font-options.length
+                    ? root.font-options[root.font-selected] : "");
+                color: Tokens.muted-ink;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Accent"; width: 130px; color: Tokens.ink; vertical-alignment: center; }
+            theme-accent := Button {
+                text: "Theme accent";
+                horizontal-stretch: 1;
+                enabled: root.accent-choice != "system";
+                clicked => { root.preference-changed("accent-itunes"); }
+            }
+            system-accent := Button {
+                text: "System";
+                horizontal-stretch: 1;
+                enabled: root.accent-choice == "system";
+                clicked => { root.preference-changed("accent-system"); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Menu bar"; width: 130px; color: Tokens.ink; vertical-alignment: center; }
+            menu-toggle := Button {
+                text: root.menu-bar-shown ? "Shown - hide it" : "Hidden - show it";
+                horizontal-stretch: 1;
+                clicked => { root.preference-changed("menu-bar"); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Album titles"; width: 130px; color: Tokens.ink; vertical-alignment: center; }
+            show-year := CheckBox {
+                text: "Show release year";
+                checked: root.show-album-year;
+                toggled => { root.preference-changed("album-year"); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Featured billing"; width: 130px; color: Tokens.ink; vertical-alignment: center; }
+            Button {
+                text: "feat.";
+                horizontal-stretch: 1;
+                enabled: root.feature-billing != "feat.";
+                clicked => { root.preference-changed("feature-billing-feat"); }
+            }
+            Button {
+                text: "ft.";
+                horizontal-stretch: 1;
+                enabled: root.feature-billing != "ft.";
+                clicked => { root.preference-changed("feature-billing-ft"); }
+            }
+        }
+        Text {
+            text: "Display only. Raw tags and credit roles stay unchanged.";
+            color: Tokens.muted-ink;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Albums background"; width: 130px; color: Tokens.ink; vertical-alignment: center; }
+            Button {
+                text: "Selected album";
+                horizontal-stretch: 1;
+                enabled: root.album-lava-choice != "selected";
+                clicked => { root.preference-changed("album-lava-selected"); }
+            }
+            Button {
+                text: "Theme";
+                horizontal-stretch: 1;
+                enabled: root.album-lava-choice != "theme";
+                clicked => { root.preference-changed("album-lava-theme"); }
+            }
+        }
+        Text {
+            text: "Selected album uses the cover colours. Theme is the quieter variant.";
+            color: Tokens.muted-ink;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Discord"; width: 130px; color: Tokens.ink; vertical-alignment: center; }
+            CheckBox {
+                text: "Show current song";
+                checked: root.discord-presence;
+                toggled => { root.preference-changed("discord-presence"); }
+            }
+        }
+        Text {
+            text: "Publishes the current title, artist, album and playback time to the Discord client on this PC. When a matching public store cover exists, its HTTPS image address is also published; nothing from the local library is exposed. No file paths, library name or account data are sent.";
+            color: Tokens.muted-ink;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+
+        Rectangle { vertical-stretch: 1; }
+
+        HorizontalLayout {
+            alignment: end;
+            done := Button {
+                text: "Done";
+                clicked => { root.closed(); }
+            }
+        }
+    }
+}

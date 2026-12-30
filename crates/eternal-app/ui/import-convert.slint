@@ -1,0 +1,247 @@
+import { Button, LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+import { ProgressBar } from "progress-bar.slint";
+
+// Two-pane import/conversion surface. The left pane owns the release/queue
+// listing; the right rail owns settings, progress and actions.
+export component ImportConvertPanel inherits FocusScope {
+    in property <bool> busy;
+    in property <bool> has-files;
+    in property <bool> cd-available;
+    in property <[string]> queue;
+    in property <string> status;
+    in property <string> cd-status;
+    in property <float> progress: 0;
+    in property <string> progress-label: "";
+    in property <bool> disc-named;
+    in property <string> disc-album;
+    in property <string> disc-artist;
+    in property <string> disc-year;
+    in property <[[string]]> disc-track-rows;
+    in-out property <string> destination;
+    in-out property <int> encoder: 0;
+    in-out property <bool> add-to-library: true;
+    in property <int> source: 0;
+    in property <[string]> bit-rate-choices;
+    in property <[string]> sample-rate-choices;
+    in property <bool> bit-rate-visible;
+    in property <bool> sample-rate-visible;
+    in-out property <int> bit-rate: 0;
+    in-out property <int> sample-rate: 0;
+    in-out property <int> channels: 0;
+    callback choose-files();
+    callback browse-destination();
+    callback scan-cd();
+    callback start();
+    callback stop();
+    callback closed();
+    callback remove-from-queue(int);
+    callback add-selection();
+    callback encoder-changed(int);
+    init => { choose-button.focus(); }
+    private property <int> focus-index: 1;
+    function focus-current() {
+        if (root.focus-index == 0) { close-x.focus(); }
+        if (root.focus-index == 1) { choose-button.focus(); }
+        if (root.focus-index == 2) { encoder-choice.focus(); }
+        if (root.focus-index == 3) { destination-input.focus(); }
+        if (root.focus-index == 4) { browse-button.focus(); }
+        if (root.focus-index == 5) { add-toggle.focus(); }
+        if (root.focus-index == 6) { close-button.focus(); }
+        if (root.focus-index == 7) { convert-button.focus(); }
+    }
+    pure function skip(index: int) -> bool {
+        return index == 7 && ((root.source == 0 ? !root.has-files : !root.cd-available) || root.destination == "");
+    }
+    capture-key-pressed(event) => {
+        if (event.text == Key.Escape) { if (!root.busy) { root.closed(); } return accept; }
+        if (event.text == Key.Tab) {
+            if (root.busy) { stop-button.focus(); return accept; }
+            let current = close-x.has-focus ? 0 : (choose-button.has-focus ? 1 : (encoder-choice.has-focus ? 2 : (destination-input.has-focus ? 3 : (browse-button.has-focus ? 4 : (add-toggle.has-focus ? 5 : (close-button.has-focus ? 6 : 7))))));
+            let step = event.modifiers.shift ? -1 : 1;
+            root.focus-index = mod(current + step + 8, 8);
+            if (root.skip(root.focus-index)) { root.focus-index = mod(root.focus-index + step + 8, 8); }
+            root.focus-current();
+            return accept;
+        }
+        reject
+    }
+    changed busy => { if (root.busy) { stop-button.focus(); } else { close-button.focus(); } }
+    Rectangle { background: Tokens.canvas; border-width: 1px; border-color: Tokens.divider; border-radius: 6px; }
+    VerticalLayout {
+        padding: 18px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.source == 0 ? "Convert Audio Files" : "Import Audio CD";
+                color: Tokens.ink;
+                font-size: 16px;
+                font-weight: 700;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            close-x := Button { text: "Close"; width: 64px; enabled: !root.busy; clicked => { root.closed(); } }
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+
+            // Left: track listing / queue and release information.
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    choose-button := Button {
+                        text: root.source == 0 ? "Choose Audio Files\u{2026}" : "Refresh Disc";
+                        enabled: !root.busy;
+                        horizontal-stretch: 1;
+                        clicked => { if (root.source == 0) { root.choose-files(); } else { root.scan-cd(); } }
+                    }
+                    if root.source == 0: Button {
+                        text: "Add Selected Song";
+                        enabled: !root.busy;
+                        clicked => { root.add-selection(); }
+                    }
+                }
+
+                if root.source == 1 && root.disc-named: VerticalLayout {
+                    spacing: 4px;
+                    Text { text: root.disc-album; color: Tokens.ink; font-size: 15px; font-weight: Tokens.font-weight-medium; overflow: elide; }
+                    Text { text: root.disc-artist + (root.disc-year == "" ? "" : " \u{00b7} " + root.disc-year); color: Tokens.secondary-ink; overflow: elide; }
+                    track-scroll := ScrollView {
+                        vertical-stretch: 1;
+                        content-width: Math.max(0px, self.width - 14px);
+                        content-height: root.disc-track-rows.length * 28px;
+                        VerticalLayout {
+                            width: parent.width;
+                            for drum[index] in root.disc-track-rows: HorizontalLayout {
+                                height: 28px;
+                                spacing: 10px;
+                                Text { text: drum[0]; width: 24px; horizontal-alignment: right; color: Tokens.muted-ink; vertical-alignment: center; }
+                                Text { text: drum[1]; horizontal-stretch: 1; color: Tokens.ink; vertical-alignment: center; overflow: elide; }
+                                Text { text: drum[2]; width: 56px; horizontal-alignment: right; color: Tokens.muted-ink; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                    Text { text: "Names from MusicBrainz. Only the disc identifier is sent."; color: Tokens.muted-ink; font-size: 10px; wrap: word-wrap; }
+                }
+
+                if !(root.source == 1 && root.disc-named): ScrollView {
+                    vertical-stretch: 1;
+                    content-width: Math.max(0px, self.width - 14px);
+                    if root.source == 1: Text {
+                        width: parent.width;
+                        horizontal-alignment: left;
+                        vertical-alignment: top;
+                        text: root.cd-status;
+                        color: Tokens.ink;
+                        wrap: word-wrap;
+                    }
+                    if root.source == 0: VerticalLayout {
+                        width: parent.width;
+                        spacing: 4px;
+                        if root.queue.length == 0: Text { text: "Nothing queued."; color: Tokens.muted-ink; }
+                        for entry[index] in root.queue: Rectangle {
+                            height: 30px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text { text: entry; color: Tokens.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                Button { text: "Remove"; width: 76px; height: 24px; enabled: !root.busy; clicked => { root.remove-from-queue(index); } }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: root.source == 0
+                        ? "Creates new copies; originals are kept."
+                        : (root.disc-named ? "Track names from MusicBrainz. The audio CD is unchanged." : "The audio CD is unchanged.");
+                    color: Tokens.muted-ink;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+
+            // Right: settings, progress and primary actions.
+            Rectangle {
+                width: 292px;
+                background: Tokens.sidebar;
+                border-width: 1px;
+                border-color: Tokens.divider;
+                border-radius: 5px;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    ScrollView {
+                        vertical-stretch: 1;
+                        content-width: Math.max(0px, self.width - 14px);
+                        content-height: settings-body.preferred-height;
+                        Rectangle {
+                            width: parent.width - 14px;
+                            height: settings-body.preferred-height;
+                            VerticalLayout {
+                                settings-body := VerticalLayout {
+                                    width: parent.width;
+                                    spacing: 8px;
+                                Text { text: root.source == 0 ? "Convert to" : "Import using"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                                encoder-choice := ComboBox {
+                                    width: parent.width;
+                                    model: ["AAC", "ALAC", "MP3", "AIFF \u{00b7} 16-bit", "WAV \u{00b7} 16-bit", "FLAC"];
+                                    current-index <=> root.encoder;
+                                    enabled: !root.busy;
+                                    changed current-index => { if (self.current-index >= 0) { root.encoder-changed(self.current-index); } }
+                                }
+                                if root.bit-rate-visible: VerticalLayout {
+                                    spacing: 4px;
+                                    Text { text: "Bit rate"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                                    ComboBox { width: parent.width; model: root.bit-rate-choices; current-index <=> root.bit-rate; enabled: !root.busy; }
+                                }
+                                if root.sample-rate-visible: VerticalLayout {
+                                    spacing: 4px;
+                                    Text { text: "Sample rate"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                                    ComboBox { width: parent.width; model: root.sample-rate-choices; current-index <=> root.sample-rate; enabled: !root.busy; }
+                                }
+                                Text { text: "Channels"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                                ComboBox { width: parent.width; model: ["Auto", "Mono", "Stereo"]; current-index <=> root.channels; enabled: !root.busy; }
+                                Text { text: "Destination"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                                destination-input := LineEdit { text <=> root.destination; placeholder-text: "Full output folder path"; enabled: !root.busy; }
+                                browse-button := Button { text: "Browse\u{2026}"; enabled: !root.busy; clicked => { root.browse-destination(); } }
+                                add-toggle := CheckBox {
+                                    text: root.source == 0 ? "Add converted files to library" : "Add imported tracks to library";
+                                    checked <=> root.add-to-library;
+                                    enabled: !root.busy;
+                                }
+                                }
+                            }
+                        }
+                    }
+                    ProgressBar { active: root.busy; value: root.progress; label: root.progress-label; }
+                    ScrollView {
+                        height: 42px;
+                        content-width: Math.max(0px, self.width - 14px);
+                        Text { width: parent.width; text: root.status; color: Tokens.ink; font-size: 11px; wrap: word-wrap; }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        close-button := Button { text: "Close"; horizontal-stretch: 1; enabled: !root.busy; clicked => { root.closed(); } }
+                        stop-button := Button {
+                            visible: root.busy;
+                            text: "Stop";
+                            horizontal-stretch: 1;
+                            clicked => { root.stop(); }
+                        }
+                        convert-button := Button {
+                            visible: !root.busy;
+                            text: root.source == 0 ? "Convert" : "Import CD";
+                            horizontal-stretch: 1;
+                            enabled: (root.source == 0 ? root.has-files : root.cd-available) && root.destination != "";
+                            clicked => { root.start(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

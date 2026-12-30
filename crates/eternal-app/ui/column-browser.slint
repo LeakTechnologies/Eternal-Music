@@ -1,0 +1,208 @@
+// The Songs column browser. The columns are data-driven from the same
+// metadata-derived rows the table uses; selecting a value narrows the next
+// column and the song table, while All clears that column.
+import { Tokens } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct BrowserEntry {
+    label: string,
+    count: int,
+}
+
+component BrowserColumn inherits FocusScope {
+    in property <[BrowserEntry]> entries;
+    in-out property <int> selected: 0;
+    in property <string> accessible-name;
+    in property <bool> show-lead-filter: false;
+    in-out property <bool> lead-only: false;
+    callback chosen(int);
+    callback lead-filter-changed(bool);
+
+    accessible-role: list;
+    accessible-label: root.accessible-name;
+
+    function choose(index: int) {
+        if (root.entries.length == 0) { return; }
+        root.selected = Math.max(0, Math.min(root.entries.length - 1, index));
+        root.focus();
+        root.chosen(root.selected);
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.UpArrow) { root.choose(root.selected - 1); return accept; }
+        if (event.text == Key.DownArrow) { root.choose(root.selected + 1); return accept; }
+        if (event.text == Key.Home) { root.choose(0); return accept; }
+        if (event.text == Key.End) { root.choose(root.entries.length - 1); return accept; }
+        if (event.text == Key.Return) { root.chosen(root.selected); return accept; }
+        reject
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: Tokens.divider;
+
+        ScrollView {
+            width: parent.width;
+            height: parent.height;
+            content-width: parent.width;
+            content-height: root.entries.length * 22px;
+            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            for entry[index] in root.entries: Rectangle {
+                x: 0px;
+                y: index * 22px;
+                width: parent.width;
+                height: 22px;
+                background: index == root.selected
+                    ? Tokens.selection
+                    : (mod(index, 2) == 1 ? Tokens.stripe : transparent);
+
+                Text {
+                    x: (index == 0 && root.show-lead-filter) ? 26px : 8px;
+                    width: parent.width - 54px;
+                    height: parent.height;
+                    text: entry.label;
+                    color: index == root.selected ? Tokens.selection-ink : Tokens.ink;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    x: parent.width - 44px;
+                    width: 36px;
+                    height: parent.height;
+                    text: "" + entry.count;
+                    color: index == root.selected ? Tokens.selection-ink : Tokens.muted-ink;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    width: parent.width;
+                    height: parent.height;
+                    clicked => { root.choose(index); }
+                }
+                if index == 0 && root.show-lead-filter: Rectangle {
+                    x: 6px;
+                    y: (parent.height - 14px) / 2;
+                    width: 14px;
+                    height: 14px;
+                    border-radius: 2px;
+                    border-width: 1px;
+                    border-color: root.lead-only ? Tokens.accent : Tokens.muted-ink;
+                    background: root.lead-only ? Tokens.accent : Tokens.canvas;
+                    accessible-role: checkbox;
+                    accessible-label: "Lead artists only";
+                    accessible-action-default => {
+                        root.lead-only = !root.lead-only;
+                        root.lead-filter-changed(root.lead-only);
+                    }
+                    if root.lead-only: Text {
+                        text: "✓";
+                        color: Tokens.canvas;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        width: parent.width;
+                        height: parent.height;
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.lead-only = !root.lead-only;
+                            root.lead-filter-changed(root.lead-only);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ColumnBrowser inherits Rectangle {
+    in property <[BrowserEntry]> genres;
+    in property <[BrowserEntry]> artists;
+    in property <[BrowserEntry]> albums;
+    in property <[BrowserEntry]> composers;
+    in property <[BrowserEntry]> groupings;
+    in-out property <int> genre-selected: 0;
+    in-out property <int> artist-selected: 0;
+    in-out property <int> album-selected: 0;
+    in-out property <int> composer-selected: 0;
+    in-out property <int> grouping-selected: 0;
+    in property <bool> show-genres: true;
+    in property <bool> show-artists: true;
+    in property <bool> show-albums: true;
+    in property <bool> show-composers: false;
+    in property <bool> show-groupings: false;
+    in-out property <bool> lead-artists-only: false;
+    callback chosen(int, int);
+    callback lead-artists-only-changed(bool);
+
+    background: Tokens.canvas;
+    border-width: 1px;
+    border-color: Tokens.divider;
+    height: 176px;
+    min-width: 0px;
+    preferred-width: 0px;
+
+    HorizontalLayout {
+        spacing: 1px;
+        padding: 4px;
+        if root.show-genres: BrowserColumn {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            height: 160px;
+            entries: root.genres;
+            selected <=> root.genre-selected;
+            accessible-name: "Genres";
+            chosen(index) => { root.chosen(0, index); }
+        }
+        if root.show-artists: BrowserColumn {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            height: 160px;
+            entries: root.artists;
+            selected <=> root.artist-selected;
+            accessible-name: "Artists";
+            show-lead-filter: true;
+            lead-only <=> root.lead-artists-only;
+            lead-filter-changed(value) => { root.lead-artists-only-changed(value); }
+            chosen(index) => { root.chosen(1, index); }
+        }
+        if root.show-albums: BrowserColumn {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            height: 160px;
+            entries: root.albums;
+            selected <=> root.album-selected;
+            accessible-name: "Albums";
+            chosen(index) => { root.chosen(2, index); }
+        }
+        if root.show-composers: BrowserColumn {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            height: 160px;
+            entries: root.composers;
+            selected <=> root.composer-selected;
+            accessible-name: "Composers";
+            chosen(index) => { root.chosen(3, index); }
+        }
+        if root.show-groupings: BrowserColumn {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            height: 160px;
+            entries: root.groupings;
+            selected <=> root.grouping-selected;
+            accessible-name: "Groupings";
+            chosen(index) => { root.chosen(4, index); }
+        }
+    }
+}

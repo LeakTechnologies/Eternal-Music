@@ -1,0 +1,284 @@
+// The source list, with the sections the original has.
+//
+// The stock list could only show a flat run of rows, so "LIBRARY" and
+// "PLAYLISTS" were a caption above everything and the library entry sat in the
+// same run as the playlists. This component carries a section header as a row
+// with no source behind it, so one model describes the whole list and the
+// selection still speaks in source indices.
+//
+// A row whose title is longer than the sidebar is elided, and an elided name is
+// a name the operator cannot read. Hovering one asks the window for a tooltip
+// after a short dwell: the delay keeps a pointer crossing the list from flashing
+// labels, and the one-shot request keeps the two source lists from drawing two
+// tooltips at once.
+import { Tokens } from "theme.slint";
+
+export struct SourceRow {
+    title: string,
+    /// The index into the library's sources, or -1 for a section header.
+    source: int,
+    /// 0 = static section header, 1 = the library, 2 = a playlist,
+    /// 3 = mounted disc/device, 4 = Playlists disclosure header,
+    /// 5 = Missing Files session view.
+    kind: int,
+    /// A smart playlist, which the original marks with a gear rather than a note.
+    smart: bool,
+    /// Eternal pin/favourite. Pinned playlists stay visible when the section is
+    /// collapsed.
+    pinned: bool,
+    /// Whether the Playlists disclosure currently shows unpinned playlists.
+    expanded: bool,
+}
+
+export component SourceList inherits FocusScope {
+    in property <[SourceRow]> rows;
+    /// The selected source index, not the row index: a header has no source.
+    in-out property <int> current: -1;
+    callback activated(int);
+    /// The Playlists disclosure header was toggled between pinned-only and all.
+    callback expander-toggled();
+    /// A playlist row was double-clicked. The window opens it and starts playback.
+    callback double-clicked(int);
+    /// A right click on a source row, with the pointer position in window space.
+    callback context-requested(int, Point);
+    /// The full title of a cut-off row, and the window-space y of that row.
+    callback tooltip(string, length);
+    callback tooltip-hidden();
+    /// A track payload from the library table. Playlist rows accept drops.
+    pure callback can-accept(data-transfer) -> bool;
+    callback tracks-dropped(int, data-transfer);
+
+    accessible-role: list;
+    accessible-label: "Library sidebar";
+
+    private property <string> pending-text: "";
+    private property <length> pending-y: 0px;
+
+    dwell := Timer {
+        interval: 550ms;
+        running: false;
+        triggered => {
+            if (root.pending-text != "") {
+                root.tooltip(root.pending-text, root.pending-y);
+            }
+        }
+    }
+
+
+    function leave() {
+        dwell.running = false;
+        root.pending-text = "";
+        root.tooltip-hidden();
+    }
+
+    VerticalLayout {
+        for row[index] in root.rows: Rectangle {
+            height: row.kind == 0 || row.kind == 4 ? 26px : 24px;
+            background: row.source != -1 && row.source == root.current
+                ? Tokens.sidebar-selection
+                : (row.source != -1 && row-touch.has-hover ? Tokens.sidebar-selection : transparent);
+
+            if row.kind == 0: Text {
+                x: 10px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: row.title;
+                font-size: Tokens.caption-font-size;
+                font-weight: Tokens.font-weight-medium;
+                color: Tokens.caption-ink;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            // The Playlists section is a proper disclosure control rather than
+            // a caption with a "+"/"-" character: it has a drawn chevron, hover
+            // state and an accessible button action.
+            if row.kind == 4: Rectangle {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                background: expander-touch.has-hover ? Tokens.sidebar-selection : transparent;
+
+                Path {
+                    x: 9px;
+                    y: (parent.height - 10px) / 2;
+                    width: 10px;
+                    height: 10px;
+                    viewbox-width: 10;
+                    viewbox-height: 10;
+                    commands: row.expanded ? "M 2 3 L 5 7 L 8 3" : "M 3 2 L 7 5 L 3 8";
+                    stroke: Tokens.caption-ink;
+                    stroke-width: 1.5px;
+                    fill: transparent;
+                }
+                Text {
+                    x: 24px;
+                    width: parent.width - 34px;
+                    height: parent.height;
+                    text: row.title;
+                    font-size: Tokens.caption-font-size;
+                    font-weight: Tokens.font-weight-medium;
+                    color: Tokens.caption-ink;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                expander-touch := TouchArea {
+                    width: parent.width;
+                    height: parent.height;
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: row.expanded
+                        ? "Hide unpinned playlists"
+                        : "Show unpinned playlists";
+                    accessible-action-default => {
+                        root.expander-toggled();
+                        root.leave();
+                    }
+                    clicked => {
+                        root.expander-toggled();
+                        root.leave();
+                    }
+                }
+            }
+
+            // The original marks a library or playlist row with a small icon: a
+            // note for a playlist, a gear for a smart one. The note is the same
+            // glyph the source bar uses, so the two cannot drift apart; the gear
+            // is drawn because there is no glyph with its shape. Devices and the
+            // missing-files view have their own glyphs rather than sharing one.
+            if row.kind != 0 && row.kind != 4: Rectangle {
+                x: 8px;
+                y: (parent.height - 12px) / 2;
+                width: 12px;
+                height: 12px;
+                background: transparent;
+                if row.smart: Rectangle {
+                    // gear: a ring crossed by two bars
+                    x: 2px; y: 2px; width: 8px; height: 8px;
+                    border-radius: 4px; border-width: 1.5px; border-color: Tokens.muted-ink;
+                    background: transparent;
+                }
+                if row.smart: Rectangle {
+                    x: 5px; y: 0px; width: 2px; height: 12px; background: Tokens.muted-ink;
+                }
+                if row.smart: Rectangle {
+                    x: 0px; y: 5px; width: 12px; height: 2px; background: Tokens.muted-ink;
+                }
+                if !row.smart: Text {
+                    // The note the source bar uses ("♪"), at the row's icon size.
+                    // Slightly wider than the 12 px slot so its own side bearings
+                    // do not clip; the parent is not clipped.
+                    x: -1px;
+                    y: -1px;
+                    width: 14px;
+                    height: 14px;
+                    text: row.kind == 3 ? "◉" : (row.kind == 5 ? "!" : "♪");
+                    font-size: 12px;
+                    font-weight: row.kind == 5 ? Tokens.font-weight-bold : Tokens.font-weight-regular;
+                    color: row.kind == 5 ? Tokens.caution-ink : Tokens.muted-ink;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            title-label := Text {
+                visible: row.kind != 0 && row.kind != 4;
+                x: 26px;
+                width: parent.width - 34px;
+                height: parent.height;
+                text: row.title;
+                font-size: Tokens.body-font-size;
+                color: Tokens.ink;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            // Eternal marks a pinned playlist with a small dot at the row edge.
+            if row.pinned: Rectangle {
+                x: parent.width - 16px;
+                y: (parent.height - 6px) / 2;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: Tokens.accent;
+            }
+            // The selected source has a short accent bar at the left edge.
+            if row.source != -1 && row.source == root.current: Rectangle {
+                x: 0; y: 0;
+                width: 3px;
+                height: parent.height;
+                background: Tokens.accent;
+            }
+            row-touch := TouchArea {
+                visible: row.kind != 0 && row.kind != 4;
+                enabled: row.source != -1;
+                width: parent.width;
+                height: parent.height;
+                mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: row.source == -1
+                    ? ""
+                    : (row.kind == 1
+                        ? row.title + ", library"
+                        : (row.kind == 5
+                            ? row.title + ", missing files"
+                            : (row.smart
+                                ? row.title + ", smart playlist"
+                                : row.title + ", playlist")));
+                accessible-enabled: row.source != -1;
+                accessible-action-default => {
+                    if (row.source != -1) {
+                        root.current = row.source;
+                        root.activated(row.source);
+                        root.leave();
+                    }
+                }
+                clicked => {
+                    if (row.source != -1) {
+                        root.current = row.source;
+                        root.activated(row.source);
+                        root.leave();
+                    }
+                }
+                double-clicked => {
+                    if (row.source != -1) {
+                        root.current = row.source;
+                        root.double-clicked(row.source);
+                    }
+                }
+                pointer-event(event) => {
+                    if (row.source != -1 && event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                        root.current = row.source;
+                        root.context-requested(row.source, {
+                            x: self.absolute-position.x + self.mouse-x,
+                            y: self.absolute-position.y + self.mouse-y,
+                        });
+                        root.leave();
+                    }
+                }
+                changed has-hover => {
+                    // Only a title that does not fit is worth a tooltip: one that
+                    // is fully visible would repeat what the row already says.
+                    if (self.has-hover && row.source != -1) {
+                        if (title-label.preferred-width > title-label.width) {
+                            root.pending-text = row.title;
+                            root.pending-y = self.absolute-position.y;
+                            dwell.running = true;
+                        }
+                    } else {
+                        root.leave();
+                    }
+                }
+            }
+            if row.source != -1 && row.kind == 2: dropper := DropArea {
+                can-drop(event) => {
+                    root.can-accept(event.data) ? DragAction.copy : DragAction.none
+                }
+                dropped(event) => {
+                    root.tracks-dropped(row.source, event.data);
+                    return DragAction.copy;
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+    }
+}

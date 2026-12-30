@@ -1,0 +1,14 @@
+[package]
+name = "icon-gen"
+version = "0.1.0"
+edition = "2021"
+description = "Rasterises the Eternal square mark to PNG sizes and a multi-resolution .ico."
+
+# Detached from the eternal workspace on purpose: this is a build-time asset
+# tool, not part of the shipped application.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+resvg = "0.48.1"
+tiny-skia = "0.12.0"

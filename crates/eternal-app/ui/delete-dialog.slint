@@ -1,0 +1,299 @@
+// The delete confirmation.
+//
+// The original asks twice: once to remove the song from the library, and again
+// - a second dialog, after the first is answered - to say that its file will go
+// too. This one asks once and puts both outcomes in front of the operator, so
+// the file's fate is chosen deliberately rather than clicked through.
+//
+// The file is only ever *moved to the Recycle Bin*, never erased: a mistake
+// stays recoverable, and the core keeps the two movements separate for the same
+// reason. "Don't ask again" remembers the answer for the Delete key, which is
+// then a single action; the Edit menu's verbs are never intercepted by it.
+
+import { Button } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+
+/// One of the two outcomes, drawn as a radio row.
+///
+/// The toolkit has no radio button, and the mark costs two rectangles: an
+/// outline, with a dot inside it when this row is the choice. The row is a
+/// FocusScope so Tab and the arrow keys reach it like any other control.
+component Choice inherits FocusScope {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> selected: false;
+    in property <bool> available: true;
+    callback chosen();
+
+    height: root.detail == "" ? 24px : 38px;
+    horizontal-stretch: 1;
+
+    key-pressed(event) => {
+        if (root.available && (event.text == Key.Space || event.text == Key.Return)) {
+            root.chosen();
+            return accept;
+        }
+        reject
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 4px;
+        background: root.has-focus ? Tokens.sidebar-selection : transparent;
+
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 8px;
+            // The mark and its label start at the left edge, under the heading
+            // and the body text. Centring them left the group floating in the
+            // middle of a row that is otherwise left-aligned.
+            alignment: start;
+
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                border-width: 1px;
+                border-color: Tokens.muted-ink;
+                background: Tokens.canvas;
+
+                Rectangle {
+                    visible: root.selected;
+                    x: 4px;
+                    y: 4px;
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Tokens.accent;
+                }
+            }
+
+            VerticalLayout {
+                spacing: 1px;
+                alignment: center;
+                Text {
+                    text: root.title;
+                    color: root.available ? Tokens.ink : Tokens.muted-ink;
+                    vertical-alignment: center;
+                }
+                Text {
+                    visible: root.detail != "";
+                    text: root.detail;
+                    color: Tokens.muted-ink;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        TouchArea {
+            enabled: root.available;
+            clicked => {
+                root.chosen();
+                root.focus();
+            }
+        }
+    }
+}
+
+/// "Don't ask again", drawn to match the rows above rather than as a stock
+/// CheckBox, whose inner focus scope cannot be reached from here - so it would
+/// sit outside the dialog's Tab order.
+component Toggle inherits FocusScope {
+    in property <string> title;
+    in-out property <bool> checked: false;
+
+    height: 24px;
+    horizontal-stretch: 1;
+
+    function flip() {
+        root.checked = !root.checked;
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.flip();
+            return accept;
+        }
+        reject
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 4px;
+        background: root.has-focus ? Tokens.sidebar-selection : transparent;
+
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 8px;
+            // Left-aligned with the rows above it, for the same reason.
+            alignment: start;
+
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 3px;
+                border-width: 1px;
+                border-color: Tokens.muted-ink;
+                background: root.checked ? Tokens.accent : Tokens.canvas;
+
+                // The tick, drawn rather than typed: the interface's embedded
+                // fonts are not guaranteed to carry the glyph.
+                Path {
+                    visible: root.checked;
+                    x: 2px;
+                    y: 2px;
+                    width: 10px;
+                    height: 10px;
+                    commands: "M 1 5 L 4 8 L 9 1";
+                    stroke: Tokens.accent-ink;
+                    stroke-width: 2px;
+                    fill: transparent;
+                }
+            }
+
+            Text {
+                text: root.title;
+                color: Tokens.ink;
+                vertical-alignment: center;
+            }
+        }
+
+        TouchArea {
+            clicked => {
+                root.flip();
+                root.focus();
+            }
+        }
+    }
+}
+
+export component DeletePanel inherits FocusScope {
+    /// How many songs the action covers. The table has no multiple selection
+    /// yet, so this is 1 today; the wording follows the count so it stays right
+    /// when it can be more.
+    in property <int> count: 1;
+    /// 0 keeps the file, 1 moves it to the Recycle Bin.
+    in-out property <int> kind: 0;
+    in-out property <bool> remember: false;
+    callback confirmed();
+    callback cancelled();
+
+    width: 400px;
+    // The panel is exactly as tall as the rows it draws.
+    //
+    // It used to be a fixed 244 px, which was shorter than the dialog's own
+    // content: the body text wraps to two lines at this width and the button
+    // row is 32 px, so Cancel and Delete were laid out past the bottom edge and
+    // painted over the table behind the dialog. Deriving the height from the
+    // layout means the panel cannot fall out of step with its content again
+    // when a row's wording or height changes.
+    height: body.preferred-height;
+
+    private property <int> focus-index: 3;
+
+    init => { delete-button.focus(); }
+
+    function focus-current() {
+        if (root.focus-index == 0) { keep.focus(); }
+        if (root.focus-index == 1) { if (root.count == 1) { recycle.focus(); } else { keep.focus(); } }
+        if (root.focus-index == 2) { remember.focus(); }
+        if (root.focus-index == 3) { delete-button.focus(); }
+        if (root.focus-index == 4) { cancel-button.focus(); }
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            root.cancelled();
+            return accept;
+        }
+        if (event.text == Key.Return) {
+            root.confirmed();
+            return accept;
+        }
+        if (event.text == Key.Tab) {
+            let current = keep.has-focus ? 0
+                : (recycle.has-focus ? 1
+                : (remember.has-focus ? 2
+                : (delete-button.has-focus ? 3 : 4)));
+            let step = event.modifiers.shift ? -1 : 1;
+            root.focus-index = mod(current + step + 5, 5);
+            if (root.count > 1 && root.focus-index == 1) {
+                root.focus-index = mod(root.focus-index + step + 5, 5);
+            }
+            root.focus-current();
+            return accept;
+        }
+        return accept;
+    }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: Tokens.divider;
+        border-radius: 6px;
+    }
+
+    body := VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+
+        Text {
+            text: root.count == 1
+                ? "Delete the selected song?"
+                : "Delete the " + root.count + " selected songs?";
+            font-size: 15px;
+            font-weight: Tokens.font-weight-medium;
+            color: Tokens.ink;
+        }
+
+        Text {
+            text: root.count == 1
+                ? "Removing it from the library leaves the file where it is. Moving the file to the Recycle Bin can be undone from there."
+                : "Choose whether these entries leave the library only or their files also move to the Recycle Bin. Files are recoverable until the bin is emptied.";
+            color: Tokens.secondary-ink;
+            wrap: word-wrap;
+            font-size: 12px;
+        }
+
+        keep := Choice {
+            title: "Remove from the library only";
+            detail: root.count == 1 ? "The file stays where it is" : "Existing files are kept; missing-file links are removed";
+            selected: root.kind == 0;
+            chosen => { root.kind = 0; }
+        }
+
+        recycle := Choice {
+            title: root.count == 1 ? "Move the file to the Recycle Bin" : "Move the files to the Recycle Bin";
+            detail: root.count == 1 ? "Recoverable until the bin is emptied" : "All selected files move together; recoverable until the bin is emptied";
+            selected: root.kind == 1;
+            chosen => { root.kind = 1; }
+        }
+
+        remember := Toggle {
+            title: "Don't ask again";
+            checked <=> root.remember;
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            cancel-button := Button {
+                text: "Cancel";
+                clicked => { root.cancelled(); }
+            }
+            delete-button := Button {
+                text: root.kind == 1
+                    ? (root.count == 1 ? "Move to Recycle Bin" : "Move " + root.count + " to Recycle Bin")
+                    : (root.count == 1 ? "Delete" : "Remove from Library");
+                clicked => { root.confirmed(); }
+            }
+        }
+    }
+}

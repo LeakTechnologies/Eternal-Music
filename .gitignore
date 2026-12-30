@@ -1,0 +1,70 @@
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
+target/
+**/target/
+dist/
+*.rlib
+*.rmeta
+
+# Staged libAV DLLs are copied next to build output by
+# scripts/stage-ffmpeg-dlls.ps1 and must never be committed.
+*.dll
+*.lib
+*.pdb
+*.exe
+
+# ---------------------------------------------------------------------------
+# Machine-specific build configuration
+# ---------------------------------------------------------------------------
+# .cargo/config.toml pins absolute paths for FFmpeg, libclang and the MSYS2
+# headers. It is specific to one machine; commit .cargo/config.example.toml
+# instead and copy it locally.
+.cargo/config.toml
+
+# ---------------------------------------------------------------------------
+# Local research state and third-party data
+# ---------------------------------------------------------------------------
+# Third-party applications under study (APK/APKM bundles and similar). Large,
+# proprietary, and never redistributed: only the identity record in
+# evidence/research-app-artifacts.json is committed.
+artifacts/
+
+# Persistent Ghidra project: a large binary analysis database, rebuildable from
+# the installed binaries.
+ghidra-proj/
+
+# Backups of the user's own iTunes library. These contain music files and album
+# artwork and are personal data - they must never leave this machine.
+evidence/lib-backups/
+
+# Design mockups in progress. Vector sources and their exports are working
+# files, not deliverables; they live beside the repository's code only for
+# convenience and are never published.
+assets/mockup/
+
+# Local scratch and editor noise
+.cache/
+*.log
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local verification builds, kept out of the tree and out of the running executable's lock.
+/target-check/
+/target-next/
+
+# Local UI reference/runtime screenshots; text observation records stay tracked.
+/evidence/local-ui/
+
+# Local Kotlin compiler session/cache state.
+/android/.kotlin/
+
+# Owner-specific library provenance and merge notes. These name private
+# collections and must stay out of public snapshots.
+/evidence/local-notes/
+
+# Session attachments are local evidence, never committed.
+/attachments/

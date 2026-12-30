@@ -1,0 +1,70 @@
+name: Feature or design request
+description: Propose a capability, workflow, or design change.
+title: "[Feature]: "
+labels: ["type:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the user problem before the implementation. Substantial changes
+        need a short design and explicit acceptance criteria; do not present a
+        proposed implementation as a verified requirement.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who is affected, what are they trying to do, and what fails today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe behavior, not only a screen or code change.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable checks that would let this close.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and non-goals
+      description: What this does not include, especially data ownership, authorization, or platform boundaries.
+    validations:
+      required: false
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Primary platform
+      options:
+        - Windows desktop
+        - Android
+        - Shared protocol / both
+        - Release / operations
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: References and evidence
+      description: Link the design, audit, or observed behavior. Do not include private paths or credentials.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Design acknowledgement
+      options:
+        - label: This proposal preserves source files and does not silently move or delete them.
+          required: true
+        - label: I understand that architectural changes need review before implementation.
+          required: true

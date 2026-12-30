@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Match the TV connecting surface so launch does not flash white. -->
+    <color name="eternal_tv_start_background">#14131D</color>
+</resources>

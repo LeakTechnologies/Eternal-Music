@@ -1,0 +1,117 @@
+// The Playlists tab's collection view. Selecting a playlist opens its tracks;
+// the sidebar remains a shortcut for the same destinations.
+import { Tokens } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct PlaylistLibraryItem {
+    name: string,
+    detail: string,
+    smart: bool,
+    pinned: bool,
+}
+
+export component PlaylistLibrary inherits FocusScope {
+    in property <[PlaylistLibraryItem]> items;
+    in-out property <int> current: 0;
+    callback opened(int);
+    callback context-requested(int, Point);
+
+    private property <length> row-height: 48px;
+
+    changed items => {
+        if (root.items.length == 0) {
+            root.current = 0;
+        } else if (root.current >= root.items.length) {
+            root.current = root.items.length - 1;
+        }
+    }
+    changed visible => { if (root.visible) { root.focus(); } }
+
+    function select(index: int) {
+        if (root.items.length == 0) { return; }
+        root.current = Math.max(0, Math.min(root.items.length - 1, index));
+        root.focus();
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.UpArrow) { root.select(root.current - 1); return accept; }
+        if (event.text == Key.DownArrow) { root.select(root.current + 1); return accept; }
+        if (event.text == Key.Home) { root.select(0); return accept; }
+        if (event.text == Key.End) { root.select(root.items.length - 1); return accept; }
+        if (event.text == Key.Return && root.items.length > 0) {
+            root.opened(root.current);
+            return accept;
+        }
+        reject
+    }
+
+    accessible-role: list;
+    accessible-label: "Playlists";
+
+    Rectangle {
+        background: Tokens.canvas;
+        clip: true;
+
+        if root.items.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No playlists yet. Create one from File or from a selection.";
+            color: Tokens.muted-ink;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        if root.items.length > 0: ScrollView {
+            width: parent.width;
+            height: parent.height;
+            content-width: parent.width;
+            content-height: root.items.length * root.row-height;
+            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            for item[index] in root.items: Rectangle {
+                x: 0px;
+                y: index * root.row-height;
+                width: Math.max(0px, parent.width - 14px);
+                height: root.row-height;
+                background: index == root.current ? Tokens.selection
+                    : (touch.has-hover ? Tokens.sidebar-selection
+                        : (mod(index, 2) == 1 ? Tokens.stripe : transparent));
+
+                Text {
+                    x: 18px;
+                    y: 6px;
+                    width: parent.width - 36px;
+                    height: 22px;
+                    text: item.name;
+                    color: index == root.current ? Tokens.selection-ink : Tokens.ink;
+                    font-size: 14px;
+                    font-weight: Tokens.font-weight-medium;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    x: 18px;
+                    y: 25px;
+                    width: parent.width - 36px;
+                    height: 17px;
+                    text: (item.pinned ? "Pinned \u{00b7} " : "") + (item.smart ? "Smart playlist" : item.detail);
+                    color: index == root.current ? Tokens.selection-ink : Tokens.muted-ink;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                touch := TouchArea {
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                            root.select(index);
+                            root.context-requested(index, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                        }
+                    }
+                    clicked => { root.select(index); root.opened(index); }
+                }
+            }
+        }
+    }
+}

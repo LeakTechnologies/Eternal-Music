@@ -1,0 +1,50 @@
+name: Task, release, or maintenance
+description: Track operational work, validation, cleanup, or release readiness.
+title: "[Task]: "
+labels: ["type:task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for work that is neither a defect report nor a new feature.
+        State the observable completion condition; "done" must not mean only
+        that a command exited successfully.
+  - type: textarea
+    id: task
+    attributes:
+      label: Task
+      description: What needs to be done, and why now?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Completion criteria
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: Risks or blocked dependencies
+      description: Include external billing, signing, device, or design blockers.
+    validations:
+      required: false
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation and evidence
+      description: Commands, platforms, physical checks, or links to the evidence that will prove completion.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have not included credentials, private addresses, or personal library paths.
+          required: true
+        - label: Visual or interactive work will be observed on the target platform, not closed on tests alone.
+          required: true

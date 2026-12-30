@@ -1,0 +1,152 @@
+import { Button, LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+import { ProgressBar } from "progress-bar.slint";
+
+// Right-hand CD import settings rail. The track listing owns the flexible left
+// pane; this rail stays fixed-width so settings and the action button do not
+// stretch or displace the track table.
+export component CdImportControls inherits Rectangle {
+    in property <bool> busy;
+    in property <bool> available;
+    in property <bool> named;
+    in property <string> status;
+    in property <string> scan-status;
+    in property <float> progress: 0;
+    in property <string> progress-label: "";
+    in property <[string]> bit-rates;
+    in property <[string]> sample-rates;
+    in property <bool> show-bit-rate;
+    in property <bool> show-sample-rate;
+    in-out property <int> encoder;
+    in-out property <int> bit-rate;
+    in-out property <int> sample-rate;
+    in-out property <int> channels;
+    in-out property <string> destination;
+    in-out property <bool> add-to-library;
+    callback refresh();
+    callback browse();
+    callback start();
+    callback stop();
+    callback closed();
+    callback encoder-changed(int);
+    init => { encoder-choice.focus(); }
+    background: Tokens.canvas;
+    Rectangle { x: 0px; y: 0px; width: 1px; height: parent.height; background: Tokens.divider; }
+
+    VerticalLayout {
+        x: 1px;
+        width: parent.width - 1px;
+        height: parent.height;
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 6px;
+            Text {
+                text: "CD Import";
+                color: Tokens.ink;
+                font-weight: Tokens.font-weight-medium;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Button { text: "Refresh"; enabled: !root.busy; clicked => { root.refresh(); } }
+            Button { text: "Close"; enabled: !root.busy; clicked => { root.closed(); } }
+        }
+
+        settings-view := ScrollView {
+            vertical-stretch: 1;
+            content-width: Math.max(0px, self.width - 14px);
+            content-height: settings-body.preferred-height;
+            Rectangle {
+                width: settings-view.content-width;
+                height: settings-view.content-height;
+                VerticalLayout {
+                    settings-body := VerticalLayout {
+                        width: parent.width;
+                        spacing: 7px;
+                    Text { text: "Format"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                    encoder-choice := ComboBox {
+                        width: parent.width;
+                        model: ["AAC", "ALAC", "MP3", "AIFF \u{00b7} 16-bit", "WAV \u{00b7} 16-bit", "FLAC"];
+                        current-index <=> root.encoder;
+                        enabled: !root.busy;
+                        changed current-index => { if (self.current-index >= 0) { root.encoder-changed(self.current-index); } }
+                    }
+                    Text { text: "Channels"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                    ComboBox {
+                        width: parent.width;
+                        model: ["Auto", "Mono", "Stereo"];
+                        current-index <=> root.channels;
+                        enabled: !root.busy;
+                    }
+                    if root.show-bit-rate: VerticalLayout {
+                        spacing: 4px;
+                        Text { text: "Bit rate"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                        ComboBox { width: parent.width; model: root.bit-rates; current-index <=> root.bit-rate; enabled: !root.busy; }
+                    }
+                    if root.show-sample-rate: VerticalLayout {
+                        spacing: 4px;
+                        Text { text: "Sample rate"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                        ComboBox { width: parent.width; model: root.sample-rates; current-index <=> root.sample-rate; enabled: !root.busy; }
+                    }
+                    Text { text: "Save to"; color: Tokens.secondary-ink; font-size: 10px; font-weight: Tokens.font-weight-medium; }
+                    LineEdit { text <=> root.destination; enabled: !root.busy; }
+                    Button {
+                        text: "Browse\u{2026}";
+                        enabled: !root.busy;
+                        clicked => { root.browse(); }
+                    }
+                    CheckBox {
+                        text: "Add imported tracks to library";
+                        checked <=> root.add-to-library;
+                        enabled: !root.busy;
+                    }
+                    }
+                }
+            }
+        }
+
+        ProgressBar {
+            active: root.busy;
+            value: root.progress;
+            label: root.progress-label;
+        }
+
+        status-view := ScrollView {
+            height: 62px;
+            content-width: Math.max(0px, self.width - 14px);
+            content-height: status-text.preferred-height;
+            Text {
+                status-text := Text {
+                    width: status-view.content-width;
+                    horizontal-alignment: left;
+                    text: root.status != "" ? root.status : root.scan-status;
+                    color: Tokens.ink;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                }
+            }
+        }
+
+        if root.busy: Button {
+            text: "Stop After Current Track";
+            width: parent.width;
+            clicked => { root.stop(); }
+        }
+        if !root.busy: Button {
+            text: "Import CD";
+            width: parent.width;
+            enabled: root.available && root.destination != "";
+            clicked => { root.start(); }
+        }
+        Text {
+            text: root.named
+                ? "Track names from MusicBrainz. The audio CD is unchanged."
+                : "The audio CD is unchanged.";
+            color: Tokens.muted-ink;
+            font-size: 10px;
+            wrap: word-wrap;
+        }
+    }
+}

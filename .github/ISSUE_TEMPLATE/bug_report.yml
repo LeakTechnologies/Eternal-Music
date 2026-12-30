@@ -1,0 +1,77 @@
+name: Bug report
+description: Report behavior that was observed to be wrong.
+title: "[Bug]: "
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. This project distinguishes what was
+        observed from what is inferred or proposed. Do not include tokens, private
+        host addresses, library paths, or raw captures containing personal data.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: State the observed behavior, not a guessed cause.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows desktop
+        - Android
+        - Both
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and build
+      description: For example 0.1.28 (29), or the desktop package version.
+      placeholder: 0.1.28 (29)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the shortest reliable sequence. Say when reproduction is uncertain.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Record error text, timing, and visible state. Do not paste credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and limits
+      description: Relevant logs, screenshots (sanitized), tests, or links to the known-issues register. State what was not verified.
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have removed credentials, private addresses, and personal library paths.
+          required: true
+        - label: I understand that this report is an observation; the cause still needs evidence.
+          required: true

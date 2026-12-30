@@ -1,0 +1,208 @@
+import { Button, ScrollView } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+import { ArtworkPlaceholder } from "artwork-placeholder.slint";
+
+export struct ArtworkItem { preview: image, caption: string, readable: bool }
+
+component CautionButton inherits FocusScope {
+    in property <string> text;
+    callback clicked();
+    height: 32px; min-width: 64px;
+    accessible-role: button; accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    key-pressed(event) => {
+        if root.enabled && (event.text == Key.Return || event.text == " ") {
+            root.clicked(); return accept;
+        }
+        reject
+    }
+    Rectangle {
+        width: parent.width; height: parent.height; border-radius: 4px;
+        border-width: root.has-focus ? 2px : 1px;
+        border-color: !root.enabled ? Tokens.divider : (root.has-focus ? Tokens.accent : Tokens.caution-border);
+        background: !root.enabled ? Tokens.navigation : (touch.pressed ? Tokens.caution-pressed : (touch.has-hover ? Tokens.caution-hover : Tokens.caution-background));
+        Text {
+            text: root.text;
+            color: root.enabled ? Tokens.caution-ink : Tokens.disabled-ink;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => { root.focus(); root.clicked(); }
+        }
+    }
+}
+
+export component ArtworkGallery inherits FocusScope {
+    in property <[ArtworkItem]> items;
+    in property <string> status;
+    in property <bool> busy: false;
+    /// The album-level primary picture. It is stored separately from the
+    /// embedded frame order, so changing it does not rewrite the music file.
+    in property <int> primary: 0;
+    callback cancel-work();
+    /// Which neutral symbol stands in when there is no artwork: "note" for a
+    /// track, and "disc" for a CD, where the source is known to be one.
+    in property <string> source-kind: "note";
+    in-out property <int> selected: 0;
+    callback traverse(bool);
+    callback dismissed();
+    // The three actions the mockup puts beside the preview. Replace and Remove
+    // act on the selected entry, so they are unavailable with nothing selected.
+    callback add-requested();
+    callback context-requested(Point);
+    callback find-online();
+    callback replace-requested();
+    callback remove-requested();
+    callback primary-requested();
+    private property <length> tile-size: (thumbnails.width - 24px) / 2;
+    enabled: true;
+    accessible-role: list;
+    accessible-label: "Embedded artwork gallery";
+    function select(index: int) {
+        root.selected = Math.max(0, Math.min(root.items.length - 1, index));
+        let top = floor(root.selected / 2) * (root.tile-size + 8px);
+        if (top < -thumbnails.content-y) { thumbnails.content-y = -top; }
+        if (top + root.tile-size > -thumbnails.content-y + thumbnails.height) {
+            thumbnails.content-y = -(top + root.tile-size - thumbnails.height);
+        }
+    }
+    key-pressed(event) => {
+        if (event.text == Key.Tab) { root.traverse(event.modifiers.shift); return accept; }
+        if (event.text == Key.Escape) { root.dismissed(); return accept; }
+        if (root.items.length > 0) {
+            if (event.text == Key.LeftArrow) { root.select(root.selected - 1); return accept; }
+            if (event.text == Key.RightArrow) { root.select(root.selected + 1); return accept; }
+            if (event.text == Key.UpArrow) { root.select(root.selected - 2); return accept; }
+            if (event.text == Key.DownArrow) { root.select(root.selected + 2); return accept; }
+            if (event.text == Key.Home) { root.select(0); return accept; }
+            if (event.text == Key.End) { root.select(root.items.length - 1); return accept; }
+        }
+        reject
+    }
+    VerticalLayout {
+        // The mockup holds the preview and the actions close together with a
+        // consistent gutter, rather than the padded box the first pass used.
+        padding-bottom: 6px;
+        spacing: 10px;
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1; spacing: 8px;
+                Rectangle {
+                    vertical-stretch: 1;
+                    if root.items.length > 0 && root.items[root.selected].readable: Image {
+                        width: parent.width; height: parent.height;
+                        source: root.items[root.selected].preview; image-fit: contain;
+                        accessible-label: "Selected artwork preview";
+                    }
+                    // An empty slot shows a neutral symbol rather than a message:
+                    // an album that simply has no cover is not a failure. Text is
+                    // reserved for the case where a preview existed and could not
+                    // be read, which is the only one worth interrupting for.
+                    if root.items.length == 0: ArtworkPlaceholder {
+                        symbol: root.source-kind;
+                        width: parent.width; height: parent.height;
+                    }
+                    if root.items.length > 0 && !root.items[root.selected].readable: VerticalLayout {
+                        width: parent.width; height: parent.height;
+                        alignment: center; spacing: 8px;
+                        ArtworkPlaceholder { width: 44px; height: 44px; symbol: "note"; }
+                        Text {
+                            text: "Artwork preview unavailable";
+                            color: Tokens.muted-ink; horizontal-alignment: center;
+                        }
+                    }
+                    if root.items.length > 0 && root.selected == root.primary: Rectangle {
+                        x: 8px; y: 8px;
+                        height: 22px;
+                        width: 66px;
+                        border-radius: 11px;
+                        background: Tokens.accent;
+                        Text {
+                            text: "Primary";
+                            color: Tokens.accent-ink;
+                            font-size: 10px;
+                            font-weight: Tokens.font-weight-medium;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                    TouchArea {
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                root.context-requested({ x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                            }
+                        }
+                    }
+                }
+                Text {
+                    height: 18px;
+                    text: root.items.length > 0 ? root.items[root.selected].caption : "";
+                    color: Tokens.muted-ink; overflow: elide;
+                    horizontal-alignment: left;
+                }
+            }
+            VerticalLayout {
+                // The actions sit beside the preview whatever the track carries,
+                // so the panel looks the same whether a song has one picture or
+                // five, and the buttons do not move when one is added.
+                width: Math.min(262px, root.width * 0.36);
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button { text: "Add Artwork…"; enabled: !root.busy; clicked => { root.add-requested(); } }
+                    Button { text: "Replace…"; enabled: root.items.length > 0 && !root.busy; clicked => { root.replace-requested(); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    CautionButton { text: "Remove"; enabled: root.items.length > 0 && !root.busy; width: (parent.width - 8px) / 2; clicked => { root.remove-requested(); } }
+                    Button { text: "Find Artwork…"; enabled: !root.busy; clicked => { root.find-online(); } }
+                }
+                Button {
+                    text: "Set as Primary";
+                    enabled: root.items.length > 0 && root.selected != root.primary && !root.busy;
+                    clicked => { root.primary-requested(); }
+                }
+                if root.busy: Button { text: "Cancel Preparation"; clicked => { root.cancel-work(); } }
+                thumbnails := ScrollView {
+                    // Space for more pictures appears only when there are more:
+                    // one cover does not need a gallery of one.
+                    visible: root.items.length > 1;
+                    vertical-stretch: 1;
+                    content-width: Math.max(0px, self.width - 14px);
+                    content-height: ceil(root.items.length / 2) * (root.tile-size + 8px);
+                    for item[index] in root.items: Rectangle {
+                        x: mod(index, 2) * (root.tile-size + 8px);
+                        y: floor(index / 2) * (root.tile-size + 8px);
+                        width: root.tile-size; height: root.tile-size;
+                        border-radius: 3px; border-width: root.selected == index ? 2px : 1px;
+                        border-color: root.selected == index ? Tokens.accent : Tokens.divider;
+                        background: Tokens.canvas;
+                        accessible-role: button;
+                        accessible-label: "Artwork " + (index + 1) + " of " + root.items.length + ", " + item.caption;
+                        accessible-item-selected: root.selected == index;
+                        accessible-action-default => { root.select(index); root.focus(); }
+                        Image { x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px; source: item.preview; image-fit: contain; }
+                        if !item.readable: Text { text: "Preview unavailable"; width: parent.width; height: parent.height; wrap: word-wrap; color: Tokens.muted-ink; horizontal-alignment: center; vertical-alignment: center; }
+                        TouchArea {
+                            clicked => { root.select(index); root.focus(); }
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                    root.context-requested({ x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.status != "": Text {
+                    text: root.status; color: Tokens.muted-ink; wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+

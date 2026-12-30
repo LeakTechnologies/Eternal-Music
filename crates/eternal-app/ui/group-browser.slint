@@ -1,0 +1,850 @@
+// A two-pane grouped browser for Artists and Genres. The left list selects a
+// metadata group; the right list keeps that group's songs in the library's
+// album/disc/track order.
+import { Tokens } from "theme.slint";
+import { ArtworkPlaceholder } from "artwork-placeholder.slint";
+import { ExplicitBadge } from "explicit-badge.slint";
+import { ViewTab } from "library-view-bar.slint";
+import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+
+export struct GroupEntry {
+    title: string,
+    subtitle: string,
+    count: int,
+    portrait: image,
+    has-portrait: bool,
+}
+
+export struct GroupTrack {
+    library-row: int,
+    number: string,
+    title: string,
+    album: string,
+    duration: string,
+    plays: int,
+    explicit: bool,
+}
+
+export struct GroupAlbum {
+    title: string,
+    subtitle: string,
+    library-row: int,
+    cover: image,
+    has-cover: bool,
+}
+
+export component GroupBrowser inherits FocusScope {
+    in property <[GroupEntry]> groups;
+    in property <[GroupTrack]> tracks;
+    in property <[GroupTrack]> top-tracks;
+    in property <[GroupTrack]> album-tracks;
+    in property <[GroupTrack]> collaboration-tracks;
+    in property <bool> has-collaborations: false;
+    in property <[GroupTrack]> appears-tracks;
+    in property <bool> has-appears-on: false;
+    in property <[GroupAlbum]> albums;
+    in-out property <int> current: 0;
+    in-out property <int> current-track: -1;
+    in property <string> group-title;
+    in property <string> group-subtitle;
+    in property <bool> profile-visible: false;
+    in property <image> group-portrait;
+    in property <bool> has-portrait: false;
+    in property <string> group-tags;
+    in property <string> group-profile;
+    in-out property <string> artist-query;
+    callback artist-query-changed(string);
+    in property <string> album-title;
+    in property <string> album-subtitle;
+    in-out property <bool> album-open: false;
+    callback selected(int);
+    callback activated(int);
+    callback track-activated(int);
+    callback top-track-activated(int);
+    callback album-track-activated(int);
+    callback collaboration-track-activated(int);
+    callback appears-track-activated(int);
+    callback play-artist();
+    callback shuffle-artist();
+    callback album-opened(int);
+    in property <int> album-filter-count: 0;
+    in property <string> album-sort-label: "Release year";
+    in property <bool> album-sort-ascending: true;
+    callback album-filter-requested(Point);
+    callback album-sort-requested(Point);
+    /// The artist portrait was clicked: the window shows it enlarged.
+    callback portrait-activated();
+    callback group-context(int, Point);
+    callback album-context(int, Point);
+    callback song-context(int, Point);
+    callback album-track-context(int, Point);
+    callback collaboration-track-context(int, Point);
+    callback appears-track-context(int, Point);
+
+    private property <bool> show-songs: false;
+    private property <bool> show-collaborations: false;
+    private property <bool> show-appears: false;
+    private property <bool> show-albums: root.profile-visible && !root.show-songs && !root.show-collaborations && !root.show-appears;
+
+    private property <length> list-width: Math.min(260px, root.width * 0.36);
+    private property <length> group-row-height: 46px;
+    private property <length> track-row-height: 22px;
+    // The scrollbar overlays the content in the desktop widget style.
+    private property <length> scroll-gutter: 14px;
+
+    changed groups => {
+        if (root.groups.length == 0) {
+            root.current = 0;
+        } else if (root.current >= root.groups.length) {
+            root.current = root.groups.length - 1;
+        }
+    }
+    changed visible => { if (root.visible) { root.focus(); } }
+    changed group-title => {
+        track-scroll.content-y = 0px;
+        album-scroll.content-y = 0px;
+        root.current-track = -1;
+        root.album-open = false;
+        root.show-songs = false;
+        root.show-collaborations = false;
+        root.show-appears = false;
+    }
+
+    function keep-group-visible() {
+        let top = root.current * root.group-row-height;
+        let bottom = top + root.group-row-height;
+        if (top < -group-scroll.content-y) {
+            group-scroll.content-y = -top;
+        } else if (bottom > -group-scroll.content-y + group-scroll.visible-height) {
+            group-scroll.content-y = -Math.max(0px, bottom - group-scroll.visible-height);
+        }
+    }
+
+    function select(index: int) {
+        if (root.groups.length == 0) { return; }
+        root.current = Math.max(0, Math.min(root.groups.length - 1, index));
+        root.selected(root.current);
+        root.keep-group-visible();
+        root.focus();
+    }
+
+    public function navigate(event: KeyEvent) -> EventResult {
+        if (root.groups.length == 0 || event.modifiers.control || event.modifiers.alt
+            || event.modifiers.shift || event.modifiers.meta) { return reject; }
+        if (event.text == Key.UpArrow) { root.select(root.current - 1); return accept; }
+        if (event.text == Key.DownArrow) { root.select(root.current + 1); return accept; }
+        if (event.text == Key.Home) { root.select(0); return accept; }
+        if (event.text == Key.End) { root.select(root.groups.length - 1); return accept; }
+        if (event.text == Key.Return) {
+            if (!event.repeat) { root.activated(root.current); }
+            return accept;
+        }
+        return reject;
+    }
+
+    key-pressed(event) => { return root.navigate(event); }
+
+    Rectangle {
+        clip: true;
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: root.list-width;
+            height: parent.height;
+            background: Tokens.sidebar;
+            border-width: 1px;
+            border-color: Tokens.divider;
+            clip: true;
+
+            if root.profile-visible: LineEdit {
+                x: 8px;
+                y: 6px;
+                width: max(0px, parent.width - 16px);
+                height: 24px;
+                text <=> root.artist-query;
+                placeholder-text: "Search artists";
+                edited(value) => { root.artist-query-changed(value); }
+            }
+            group-scroll := ScrollView {
+                y: root.profile-visible ? 34px : 0px;
+                width: parent.width;
+                height: max(0px, parent.height - (root.profile-visible ? 34px : 0px));
+                content-width: self.visible-width;
+                content-height: root.groups.length * root.group-row-height;
+                vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                for group[index] in root.groups: Rectangle {
+                    x: 0px;
+                    y: index * root.group-row-height;
+                    width: Math.max(0px, parent.width - root.scroll-gutter);
+                    height: root.group-row-height;
+                    background: index == root.current ? Tokens.selection
+                        : (group-touch.has-hover ? Tokens.sidebar-selection
+                            : (mod(index, 2) == 1 ? Tokens.stripe : transparent));
+                    if group.has-portrait: Image {
+                        x: 8px;
+                        y: 7px;
+                        width: 32px;
+                        height: 32px;
+                        source: group.portrait;
+                        image-fit: cover;
+                    }
+                    if !group.has-portrait: ArtworkPlaceholder {
+                        x: 8px;
+                        y: 7px;
+                        width: 32px;
+                        height: 32px;
+                        clip: true;
+                    }
+                    Text {
+                        x: 48px;
+                        y: 4px;
+                        width: Math.max(0px, parent.width - 58px);
+                        height: 18px;
+                        text: group.title;
+                        color: index == root.current ? Tokens.selection-ink : Tokens.ink;
+                        font-weight: Tokens.font-weight-medium;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        x: 48px;
+                        y: 21px;
+                        width: Math.max(0px, parent.width - 58px);
+                        height: 16px;
+                        text: group.subtitle;
+                        color: index == root.current ? Tokens.selection-ink : Tokens.muted-ink;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    group-touch := TouchArea {
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                root.group-context(index, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                            }
+                        }
+                        clicked => { root.select(index); }
+                        double-clicked => { root.select(index); root.activated(index); }
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            x: root.list-width;
+            y: 0px;
+            width: Math.max(0px, root.width - root.list-width);
+            height: parent.height;
+            padding: 14px;
+            spacing: 8px;
+            Rectangle {
+                height: root.profile-visible ? 192px : 34px;
+                if root.profile-visible: Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: 140px;
+                    height: 140px;
+                    border-radius: 6px;
+                    background: Tokens.canvas;
+                    border-width: 1px;
+                    border-color: Tokens.divider;
+                    clip: true;
+                    if root.has-portrait: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: root.group-portrait;
+                        image-fit: cover;
+                    }
+                    if !root.has-portrait: ArtworkPlaceholder {
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    if root.has-portrait: TouchArea {
+                        width: parent.width;
+                        height: parent.height;
+                        mouse-cursor: pointer;
+                        clicked => { root.portrait-activated(); }
+                    }
+                }
+                if root.profile-visible: VerticalLayout {
+                    x: 152px;
+                    y: 0px;
+                    width: Math.max(0px, parent.width - 152px);
+                    height: 140px;
+                    spacing: 3px;
+                    Text {
+                        text: root.group-title;
+                        color: Tokens.ink;
+                        font-size: 22px;
+                        font-weight: Tokens.font-weight-medium;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.group-subtitle;
+                        color: Tokens.muted-ink;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if root.group-tags != "": Text {
+                        text: root.group-tags;
+                        color: Tokens.muted-ink;
+                        font-size: 11px;
+                        overflow: elide;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Button { text: "Play"; width: 84px; height: 26px; clicked => { root.play-artist(); } }
+                        Button { text: "Shuffle"; width: 84px; height: 26px; clicked => { root.shuffle-artist(); } }
+                    }
+                }
+                if root.profile-visible && root.group-profile != "": Text {
+                    y: 146px;
+                    x: 152px;
+                    width: Math.max(0px, parent.width - 152px);
+                    height: 40px;
+                    text: root.group-profile;
+                    color: Tokens.secondary-ink;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                if !root.profile-visible: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.group-title;
+                        color: Tokens.ink;
+                        font-weight: Tokens.font-weight-medium;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.group-subtitle;
+                        color: Tokens.muted-ink;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+            if root.profile-visible && root.top-tracks.length > 0: Rectangle {
+                height: 24px + root.top-tracks.length * 24px;
+                background: transparent;
+                Text {
+                    x: 0px; y: 0px; width: parent.width; height: 24px;
+                    text: "Top Songs";
+                    color: Tokens.ink;
+                    font-size: 16px;
+                    font-weight: Tokens.font-weight-medium;
+                    vertical-alignment: center;
+                }
+                for track[index] in root.top-tracks: Rectangle {
+                    x: 0px;
+                    y: 24px + index * 24px;
+                    width: parent.width;
+                    height: 24px;
+                    background: top-touch.has-hover ? Tokens.sidebar-selection : transparent;
+                    Text {
+                        x: 4px; width: 28px; height: parent.height;
+                        text: "" + (index + 1);
+                        color: Tokens.muted-ink;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        x: 42px; width: Math.max(0px, parent.width - 260px) - (track.explicit ? 17px : 0px);
+                        height: parent.height; text: track.title;
+                        color: Tokens.ink; vertical-alignment: center; overflow: elide;
+                    }
+                    if track.explicit: ExplicitBadge {
+                        x: 42px + Math.max(0px, parent.width - 260px) - 15px;
+                        y: (parent.height - 14px) / 2;
+                    }
+                    Text {
+                        x: Math.max(42px, parent.width - 206px); width: 130px;
+                        height: parent.height; text: track.album;
+                        color: Tokens.muted-ink; vertical-alignment: center; overflow: elide;
+                    }
+                    Text {
+                        x: Math.max(0px, parent.width - 66px); width: 58px;
+                        height: parent.height; text: track.duration;
+                        color: Tokens.muted-ink; horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    top-touch := TouchArea {
+                        width: parent.width; height: parent.height;
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                root.song-context(track.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                            }
+                        }
+                        double-clicked => { root.top-track-activated(index); }
+                    }
+                }
+            }
+            if root.profile-visible && root.groups.length > 0: Rectangle {
+                height: 26px;
+                accessible-role: tab-list;
+                accessible-label: "Artist library";
+                accessible-item-count: 2 + (root.has-collaborations ? 1 : 0) + (root.has-appears-on ? 1 : 0);
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 4px;
+                    albums-tab := ViewTab {
+                        width: 72px;
+                        title: "Albums";
+                        index: 0;
+                        active: root.show-albums;
+                        chosen => { root.show-songs = false; root.show-collaborations = false; root.show-appears = false; }
+                        stepped => { songs-tab.focus(); root.show-songs = true; root.show-collaborations = false; root.show-appears = false; }
+                        library-requested => { root.focus(); }
+                    }
+                    songs-tab := ViewTab {
+                        width: 72px;
+                        title: "Songs";
+                        index: 1;
+                        active: root.show-songs;
+                        chosen => { root.show-songs = true; root.show-collaborations = false; root.show-appears = false; }
+                        stepped => { albums-tab.focus(); root.show-songs = false; }
+                        library-requested => { root.focus(); }
+                    }
+                    if root.has-collaborations: ViewTab {
+                        width: 104px;
+                        title: "Collaborations";
+                        index: 2;
+                        active: root.show-collaborations;
+                        chosen => { root.show-collaborations = true; root.show-songs = false; root.show-appears = false; }
+                        stepped => { songs-tab.focus(); root.show-collaborations = false; }
+                        library-requested => { root.focus(); }
+                    }
+                    if root.has-appears-on: ViewTab {
+                        width: 94px;
+                        title: "Appears on";
+                        index: 3;
+                        active: root.show-appears;
+                        chosen => { root.show-appears = true; root.show-songs = false; root.show-collaborations = false; }
+                        stepped => { songs-tab.focus(); root.show-appears = false; }
+                        library-requested => { root.focus(); }
+                    }
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                background: Tokens.canvas;
+                border-width: 1px;
+                border-color: Tokens.divider;
+                border-radius: 3px;
+                clip: true;
+                if root.groups.length == 0 || (!root.show-albums && root.tracks.length == 0): Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.groups.length == 0 ? "No groups to show" : "No tracks to show";
+                    color: Tokens.muted-ink;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                if root.show-albums && root.groups.length > 0: Rectangle {
+                    x: 0px; y: 0px;
+                    width: parent.width;
+                    height: 34px;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 5px;
+                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle {
+                            width: root.album-filter-count > 0 ? 100px : 76px;
+                            height: 28px;
+                            border-radius: 7px;
+                            background: group-filter-touch.has-hover ? Tokens.sidebar-selection : transparent;
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: root.album-filter-count > 0
+                                    ? "Filter (" + root.album-filter-count + ")" : "Filter";
+                                color: root.album-filter-count > 0 ? Tokens.accent : Tokens.muted-ink;
+                                font-size: 13px;
+                                font-weight: root.album-filter-count > 0 ? 600 : 400;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            group-filter-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.album-filter-requested({
+                                        x: self.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y + self.mouse-y,
+                                    });
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 176px;
+                            height: 28px;
+                            border-radius: 7px;
+                            background: group-sort-touch.has-hover ? Tokens.sidebar-selection : transparent;
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Sort: " + root.album-sort-label
+                                    + (root.album-sort-ascending ? " \u{2191}" : " \u{2193}");
+                                color: Tokens.ink;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            group-sort-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.album-sort-requested({
+                                        x: self.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y + self.mouse-y,
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+                album-scroll := ScrollView {
+                    visible: root.show-albums && root.groups.length > 0;
+                    y: root.show-albums ? 36px : 0px;
+                    width: parent.width;
+                    height: parent.height - (root.show-albums ? 36px : 0px);
+                    content-width: self.visible-width;
+                    content-height: album-flex.preferred-height + 4px;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+                    album-flex := FlexboxLayout {
+                        width: parent.width - root.scroll-gutter;
+                        flex-wrap: wrap;
+                        spacing: 14px;
+
+                        for album[index] in root.albums: FocusScope {
+                            width: 168px;
+                            height: 220px;
+                            accessible-role: button;
+                            accessible-label: album.title + ", " + album.subtitle;
+                            accessible-action-default => { root.album-open = true; root.album-opened(album.library-row); }
+                            key-pressed(event) => {
+                                if (event.text == Key.Return || event.text == " ") {
+                                    root.album-open = true;
+                                    root.album-opened(album.library-row);
+                                    return accept;
+                                }
+                                reject
+                            }
+                            Rectangle {
+                                width: parent.width;
+                                height: parent.height;
+                                border-radius: 6px;
+                                background: parent.has-focus || album-touch.has-hover
+                                    ? Tokens.sidebar-selection : transparent;
+                                if album.has-cover: Image {
+                                    x: 6px; y: 6px; width: parent.width - 12px; height: parent.width - 12px;
+                                    source: album.cover; image-fit: cover;
+                                }
+                                if !album.has-cover: ArtworkPlaceholder {
+                                    x: 6px; y: 6px; width: parent.width - 12px; height: parent.width - 12px;
+                                }
+                                Text {
+                                    x: 8px; y: parent.width + 4px;
+                                    width: parent.width - 16px;
+                                    height: 22px;
+                                    text: album.title;
+                                    color: Tokens.ink;
+                                    font-weight: Tokens.font-weight-medium;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    x: 8px; y: parent.width + 25px;
+                                    width: parent.width - 16px;
+                                    height: 18px;
+                                    text: album.subtitle;
+                                    color: Tokens.muted-ink;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                album-touch := TouchArea {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    pointer-event(event) => {
+                                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                            root.album-context(album.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                                        }
+                                    }
+                                    clicked => { root.album-open = true; root.album-opened(album.library-row); }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.show-albums && root.groups.length > 0 && root.albums.length == 0: Text {
+                    y: root.show-albums ? 36px : 0px;
+                    width: parent.width;
+                    height: parent.height - (root.show-albums ? 36px : 0px);
+                    text: root.album-filter-count > 0
+                        ? "No matching albums" : "No albums in this library view";
+                    color: Tokens.muted-ink;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                track-scroll := ScrollView {
+                    visible: (root.show-songs || !root.profile-visible) && root.groups.length > 0;
+                    width: parent.width;
+                    height: parent.height;
+                    content-width: self.visible-width;
+                    content-height: root.tracks.length * root.track-row-height;
+                    vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    for track[index] in root.tracks: track-row := Rectangle {
+                        x: 0px;
+                        y: index * root.track-row-height;
+                        width: Math.max(0px, parent.width - root.scroll-gutter);
+                        height: root.track-row-height;
+                        private property <length> title-x: 64px;
+                        private property <length> duration-x: Math.max(0px, self.width - 58px);
+                        private property <length> album-width: self.width >= 400px ? 160px : 0px;
+                        private property <length> album-x: self.duration-x - self.album-width - 10px;
+                        background: index == root.current-track ? Tokens.selection
+                            : (track-touch.has-hover ? Tokens.sidebar-selection
+                            : (mod(index, 2) == 1 ? Tokens.stripe : transparent));
+                        Text {
+                            x: 4px;
+                            width: 52px;
+                            height: parent.height;
+                            text: track.number;
+                            color: Tokens.muted-ink;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            x: parent.title-x;
+                            width: Math.max(0px, parent.album-x - parent.title-x - 8px) - (track.explicit ? 17px : 0px);
+                            height: parent.height;
+                            text: track.title;
+                            color: Tokens.ink;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if track.explicit: ExplicitBadge {
+                            x: parent.album-x - 21px;
+                            y: (parent.height - 14px) / 2;
+                        }
+                        if track-row.album-width > 0px: Text {
+                            x: parent.album-x;
+                            width: parent.album-width;
+                            height: parent.height;
+                            text: track.album;
+                            color: Tokens.muted-ink;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            x: parent.duration-x;
+                            width: 54px;
+                            height: parent.height;
+                            text: track.duration;
+                            color: Tokens.muted-ink;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                        track-touch := TouchArea {
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                    root.song-context(track.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                                }
+                            }
+                            clicked => { root.current-track = index; }
+                            double-clicked => {
+                                root.current-track = index;
+                                root.track-activated(index);
+                            }
+                        }
+                    }
+                }
+                if root.show-collaborations && root.groups.length > 0: ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+                    content-width: self.visible-width;
+                    content-height: root.collaboration-tracks.length * root.track-row-height;
+                    vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    for track[index] in root.collaboration-tracks: Rectangle {
+                        x: 0px;
+                        y: index * root.track-row-height;
+                        width: Math.max(0px, parent.width - root.scroll-gutter);
+                        height: root.track-row-height;
+                        background: collaboration-touch.has-hover ? Tokens.sidebar-selection
+                            : (mod(index, 2) == 1 ? Tokens.stripe : transparent);
+                        Text {
+                            x: 4px; width: 48px; height: parent.height;
+                            text: track.number; color: Tokens.muted-ink;
+                            horizontal-alignment: right; vertical-alignment: center;
+                        }
+                        Text {
+                            x: 58px; width: Math.max(0px, parent.width - 190px) - (track.explicit ? 17px : 0px);
+                            height: parent.height; text: track.title;
+                            color: Tokens.ink; vertical-alignment: center; overflow: elide;
+                        }
+                        if track.explicit: ExplicitBadge {
+                            x: Math.max(58px, parent.width - 190px) + 43px;
+                            y: (parent.height - 14px) / 2;
+                        }
+                        Text {
+                            x: Math.max(58px, parent.width - 128px); width: 120px;
+                            height: parent.height; text: track.album;
+                            color: Tokens.muted-ink; vertical-alignment: center; overflow: elide;
+                        }
+                        collaboration-touch := TouchArea {
+                            width: parent.width; height: parent.height;
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                    root.collaboration-track-context(track.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                                }
+                            }
+                            double-clicked => { root.collaboration-track-activated(index); }
+                        }
+                    }
+                }
+                if root.show-appears && root.groups.length > 0: ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+                    content-width: self.visible-width;
+                    content-height: root.appears-tracks.length * root.track-row-height;
+                    vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    for track[index] in root.appears-tracks: Rectangle {
+                        x: 0px;
+                        y: index * root.track-row-height;
+                        width: Math.max(0px, parent.width - root.scroll-gutter);
+                        height: root.track-row-height;
+                        background: appears-touch.has-hover ? Tokens.sidebar-selection
+                            : (mod(index, 2) == 1 ? Tokens.stripe : transparent);
+                        Text {
+                            x: 4px; width: 48px; height: parent.height;
+                            text: track.number; color: Tokens.muted-ink;
+                            horizontal-alignment: right; vertical-alignment: center;
+                        }
+                        Text {
+                            x: 58px; width: Math.max(0px, parent.width - 190px) - (track.explicit ? 17px : 0px);
+                            height: parent.height; text: track.title;
+                            color: Tokens.ink; vertical-alignment: center; overflow: elide;
+                        }
+                        if track.explicit: ExplicitBadge {
+                            x: Math.max(58px, parent.width - 190px) + 43px;
+                            y: (parent.height - 14px) / 2;
+                        }
+                        Text {
+                            x: Math.max(58px, parent.width - 128px); width: 120px;
+                            height: parent.height; text: track.album;
+                            color: Tokens.muted-ink; vertical-alignment: center; overflow: elide;
+                        }
+                        appears-touch := TouchArea {
+                            width: parent.width; height: parent.height;
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                    root.appears-track-context(track.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                                }
+                            }
+                            double-clicked => { root.appears-track-activated(index); }
+                        }
+                    }
+                }
+                // Album detail stays inside the artist context. It replaces the
+                // artist album/song list until the operator explicitly goes back.
+                if root.album-open: Rectangle {
+                    width: parent.width;
+                    height: parent.height;
+                    background: Tokens.canvas;
+                    clip: true;
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            height: 28px;
+                            spacing: 8px;
+                            back := Rectangle {
+                                width: 116px;
+                                height: 24px;
+                                border-radius: 4px;
+                                background: back-touch.has-hover ? Tokens.sidebar-selection : transparent;
+                                Text {
+                                    text: "\u{2190} Back to artist";
+                                    color: Tokens.accent;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
+                                back-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.album-open = false; }
+                                }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        Text {
+                            text: root.album-title;
+                            color: Tokens.ink;
+                            font-size: 18px;
+                            font-weight: Tokens.font-weight-medium;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.album-subtitle;
+                            color: Tokens.muted-ink;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                        Rectangle { height: 1px; background: Tokens.divider; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            content-width: self.visible-width;
+                            content-height: root.album-tracks.length * root.track-row-height;
+                            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                            for track[index] in root.album-tracks: Rectangle {
+                                x: 0px;
+                                y: index * root.track-row-height;
+                                width: Math.max(0px, parent.width - root.scroll-gutter);
+                                height: root.track-row-height;
+                                background: album-track-touch.has-hover ? Tokens.sidebar-selection
+                                    : (mod(index, 2) == 1 ? Tokens.stripe : transparent);
+                                Text {
+                                    x: 4px; width: 48px; height: parent.height;
+                                    text: track.number; color: Tokens.muted-ink;
+                                    horizontal-alignment: right; vertical-alignment: center;
+                                }
+                                Text {
+                                    x: 58px; width: Math.max(0px, parent.width - 128px) - (track.explicit ? 17px : 0px);
+                                    height: parent.height; text: track.title;
+                                    color: Tokens.ink; vertical-alignment: center; overflow: elide;
+                                }
+                                if track.explicit: ExplicitBadge {
+                                    x: Math.max(58px, parent.width - 96px);
+                                    y: (parent.height - 14px) / 2;
+                                }
+                                Text {
+                                    x: Math.max(58px, parent.width - 64px); width: 54px;
+                                    height: parent.height; text: track.duration;
+                                    color: Tokens.muted-ink; horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
+                                album-track-touch := TouchArea {
+                                    width: parent.width; height: parent.height;
+                                    pointer-event(event) => {
+                                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                            root.album-track-context(track.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                                        }
+                                    }
+                                    double-clicked => { root.album-track-activated(index); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

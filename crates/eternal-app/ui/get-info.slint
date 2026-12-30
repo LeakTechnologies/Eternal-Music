@@ -1,0 +1,615 @@
+import { Button, CheckBox, ScrollView } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+import { ArtworkGallery, ArtworkItem } from "artwork-gallery.slint";
+
+export struct InfoPair { label: string, value: string }
+export struct InfoData {
+    name: string, artist: string, display-artist: string, album: string, album-artist: string,
+    composer: string, grouping: string, comments: string, genre: string,
+    year: string, track-number: string, disc-number: string, compilation: string,
+    explicit: bool, explicit-known: bool,
+    duration: string, location: string, import-source: string,
+    summary-left: [InfoPair], summary-right: [InfoPair],
+    artist-chips: [string], album-artist-chips: [string],
+}
+
+/// The sheet's primary action: the accent fill the mockup shows on OK. The stock
+/// Button is a neutral outline, which read as a second Cancel beside it.
+component PrimaryButton inherits FocusScope {
+    in property <string> text;
+    callback clicked();
+    width: 84px;
+    height: 30px;
+    key-pressed(event) => {
+        if (event.text == Key.Return || event.text == " ") {
+            root.clicked();
+            return accept;
+        }
+        reject
+    }
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 4px;
+        background: root.has-focus ? Tokens.selection : Tokens.accent;
+        Text {
+            text: root.text;
+            color: root.has-focus ? Tokens.selection-ink : Tokens.accent-ink;
+            font-weight: Tokens.font-weight-medium;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        TouchArea { clicked => { root.clicked(); root.focus(); } }
+    }
+}
+
+component InfoTab inherits FocusScope {
+    in property <string> title;
+    in property <bool> active;
+    callback chosen();
+    width: label.preferred-width + 20px;
+    height: 24px;
+    accessible-role: tab;
+    accessible-label: root.title;
+    accessible-enabled: root.enabled;
+    accessible-item-selected: root.active;
+    accessible-item-selectable: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.focus(); root.chosen(); } }
+    Rectangle {
+        background: transparent;
+        label := Text {
+            text: root.title;
+            color: root.active ? Tokens.ink : Tokens.muted-ink;
+            font-weight: root.active ? 700 : Tokens.font-weight-regular;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        // A restrained keyboard cue; selection itself is the bold label.
+        if root.has-focus: Rectangle {
+            x: 8px; y: parent.height - 3px;
+            width: parent.width - 16px; height: 1px;
+            background: Tokens.accent;
+        }
+        TouchArea { enabled: root.enabled; clicked => { root.focus(); root.chosen(); } }
+    }
+    key-pressed(event) => {
+        if (event.text == Key.Return || event.text == " ") { root.chosen(); return accept; }
+        reject
+    }
+}
+
+component InfoField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> value;
+    in property <bool> read-only: false;
+    in property <bool> multiline: false;
+    out property <bool> input-focused: input.has-focus;
+    callback step-focus(bool);
+    height: root.multiline ? 56px : 36px;
+
+    public function focus-input() { input.focus(); }
+
+    Text { x: 0px; y: 0px; width: parent.width; height: 16px; text: root.label; color: Tokens.ink; horizontal-alignment: left; vertical-alignment: center; }
+    Rectangle {
+        y: 16px; height: parent.height - 16px;
+        background: Tokens.canvas;
+        border-width: 1px;
+        border-color: input.has-focus ? Tokens.accent : Tokens.divider;
+        input := TextInput {
+            x: 4px; y: 2px; width: parent.width - 8px; height: parent.height - 4px;
+            text <=> root.value; read-only: root.read-only; single-line: !root.multiline;
+            color: Tokens.ink;
+            accessible-label: root.label;
+            accessible-read-only: root.read-only;
+            key-pressed(event) => {
+                if (!root.read-only && event.text == Key.Tab) {
+                    root.step-focus(event.modifiers.shift);
+                    return accept;
+                }
+                reject
+            }
+        }
+    }
+}
+
+component InfoCheck inherits FocusScope {
+    in property <string> label;
+    in-out property <bool> checked;
+    in property <bool> known: true;
+    out property <bool> input-focused: root.has-focus;
+    callback changed(bool);
+    callback step-focus(bool);
+    height: 32px;
+
+    public function focus-input() { root.focus(); }
+
+    Rectangle {
+        x: 0px; y: (parent.height - 16px) / 2;
+        width: 16px; height: 16px;
+        border-radius: 3px;
+        border-width: 1px;
+        border-color: root.has-focus ? Tokens.accent : (root.checked ? Tokens.accent : Tokens.divider);
+        background: root.checked ? Tokens.accent : Tokens.canvas;
+        if root.checked: Path {
+            width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+            commands: "M 3.5 8.2 L 6.6 11.2 L 12.5 4.8";
+            stroke: Tokens.accent-ink;
+            stroke-width: 2px;
+            fill: transparent;
+        }
+    }
+    label-text := Text {
+        x: 24px; y: 0px;
+        width: parent.width - 24px; height: parent.height;
+        text: root.label;
+        color: Tokens.ink;
+        vertical-alignment: center;
+    }
+    if !root.known: Text {
+        x: 24px + label-text.preferred-width + 8px;
+        y: 0px;
+        height: parent.height;
+        text: "Not set";
+        color: Tokens.muted-ink;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        clicked => { root.focus(); root.checked = !root.checked; root.changed(root.checked); }
+    }
+    key-pressed(event) => {
+        if (event.text == Key.Tab) {
+            root.step-focus(event.modifiers.shift);
+            return accept;
+        }
+        if (event.text == " " || event.text == Key.Return) {
+            root.checked = !root.checked;
+            root.changed(root.checked);
+            return accept;
+        }
+        reject
+    }
+}
+
+component InfoPerformerChips inherits Rectangle {
+    in property <string> label: "Artist";
+    in property <[string]> names: [];
+    in property <bool> editable: false;
+    callback removed(int);
+    height: root.names.length == 0 ? 0px : body.preferred-height;
+    background: transparent;
+    visible: root.names.length > 0;
+
+    body := VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: root.label;
+            color: Tokens.ink;
+            height: 16px;
+            vertical-alignment: center;
+        }
+        chips := FlexboxLayout {
+            flex-wrap: wrap;
+            spacing: 6px;
+            for name[index] in root.names: Rectangle {
+                width: chip-label.preferred-width + (root.editable ? 46px : 32px);
+                height: 24px;
+                border-radius: 12px;
+                background: Tokens.sidebar-selection;
+                border-width: 1px;
+                border-color: Tokens.divider;
+                Rectangle {
+                    x: 9px; y: (parent.height - 6px) / 2;
+                    width: 6px; height: 6px;
+                    border-radius: 3px;
+                    background: Tokens.accent;
+                }
+                chip-label := Text {
+                    x: 19px; y: 0px;
+                    height: parent.height;
+                    text: name;
+                    color: Tokens.ink;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+                if root.editable: Rectangle {
+                    x: parent.width - 22px;
+                    y: 0px;
+                    width: 18px;
+                    height: parent.height;
+                    background: transparent;
+                    Text {
+                        width: parent.width; height: parent.height;
+                        text: "×";
+                        color: Tokens.muted-ink;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        accessible-role: button;
+                        accessible-label: "Remove performer " + name;
+                        accessible-action-default => { root.removed(index); }
+                        clicked => { root.removed(index); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component GetInfoPanel inherits FocusScope {
+    in property <bool> save-confirmation-open: false;
+    // Hide the year appended to the album title, but keep the explicit Year
+    // field in the details grid editable.
+    in property <bool> show-album-year: true;
+    enabled: !root.save-confirmation-open;
+    changed save-confirmation-open => { if !root.save-confirmation-open { root.focus-current(); } }
+    in property <[ArtworkItem]> artwork-items;
+    in property <bool> artwork-busy: false;
+    callback artwork-cancel-work();
+    in property <string> artwork-status;
+    in-out property <int> artwork-selected: 0;
+    in property <int> artwork-primary: 0;
+    callback artwork-set-primary();
+    in-out property <InfoData> data;
+    in-out property <bool> raw-tags-open: false;
+    in-out property <string> new-performer-name: "";
+    in-out property <bool> new-performer-featured: false;
+    callback performer-added(string, bool);
+    callback performer-removed(int);
+    in property <string> metadata-status;
+    in property <bool> metadata-error: false;
+    in property <image> cover;
+    in property <bool> has-artwork;
+    in property <bool> has-previous;
+    in property <bool> has-next;
+    in-out property <int> current-tab: 0;
+    changed current-tab => { body.content-y = 0px; }
+    callback navigate(int);
+    callback closed();
+    // OK accepts the pending artwork changes; `closed` is a dismissal, which
+    // for Cancel and Escape means discarding them.
+    callback accepted();
+    callback artwork-add();
+    callback artwork-replace();
+    callback artwork-remove();
+    callback artwork-paste();
+    callback artwork-find-online();
+    callback artwork-context-requested(Point);
+    width: 716px; height: 638px;
+    private property <int> focus-index: 0;
+    init => { root.focus-index = root.current-tab == 6 ? 2 : (root.current-tab == 1 ? 1 : 0); root.focus-current(); }
+    function focus-current() {
+        if (root.focus-index == 0) { summary.focus(); }
+        if (root.focus-index == 1) { info.focus(); }
+        if (root.focus-index == 2) { artwork.focus(); }
+        if (root.focus-index == 3) { previous.focus(); }
+        if (root.focus-index == 4) { next.focus(); }
+        if (root.focus-index == 5) { okay.focus(); }
+        if (root.focus-index == 6) { cancel.focus(); }
+        if (root.focus-index == 7) { close.focus(); }
+        if (root.focus-index == 8) { gallery.focus(); }
+    }
+    function move-focus(current: int, backwards: bool) {
+        let step = backwards ? -1 : 1;
+        root.focus-index = mod(current + step + 9, 9);
+        if ((root.focus-index == 3 && !root.has-previous) || (root.focus-index == 4 && !root.has-next) || (root.focus-index == 8 && (root.current-tab != 6 || root.artwork-items.length <= 1))) { root.focus-index = mod(root.focus-index + step + 9, 9); }
+        if ((root.focus-index == 3 && !root.has-previous) || (root.focus-index == 4 && !root.has-next) || (root.focus-index == 8 && (root.current-tab != 6 || root.artwork-items.length <= 1))) { root.focus-index = mod(root.focus-index + step + 9, 9); }
+        root.focus-current();
+    }
+    /// The editable field that has keyboard focus, or -1 when focus is on a
+    /// tab or button. The indices follow the visual reading order on the Info
+    /// tab so Tab and Shift+Tab feel like moving through a form.
+    pure function focused-info-field() -> int {
+        if (name-field.input-focused) { return 0; }
+        if (add-performer-field.input-focused) { return 1; }
+        if (year-field.input-focused) { return 2; }
+        if (track-number-field.input-focused) { return 3; }
+        if (disc-number-field.input-focused) { return 4; }
+        if (album-field.input-focused) { return 5; }
+        if (grouping-field.input-focused) { return 6; }
+        if (composer-field.input-focused) { return 7; }
+        if (comments-field.input-focused) { return 8; }
+        if (genre-field.input-focused) { return 9; }
+        if (compilation-field.input-focused) { return 10; }
+        if (explicit-check.input-focused) { return 11; }
+        if (raw-toggle.has-focus) { return 12; }
+        if (root.raw-tags-open && artist-field.input-focused) { return 13; }
+        if (root.raw-tags-open && album-artist-field.input-focused) { return 14; }
+        return -1;
+    }
+
+    function focus-info-field(index: int) {
+        if (index == 0) { name-field.focus-input(); }
+        if (index == 1) { add-performer-field.focus-input(); }
+        if (index == 2) { year-field.focus-input(); }
+        if (index == 3) { track-number-field.focus-input(); }
+        if (index == 4) { disc-number-field.focus-input(); }
+        if (index == 5) { album-field.focus-input(); }
+        if (index == 6) { grouping-field.focus-input(); }
+        if (index == 7) { composer-field.focus-input(); }
+        if (index == 8) { comments-field.focus-input(); }
+        if (index == 9) { genre-field.focus-input(); }
+        if (index == 10) { compilation-field.focus-input(); }
+        if (index == 11) { explicit-check.focus-input(); }
+        if (index == 12) { raw-toggle.focus(); }
+        if (index == 13) { artist-field.focus-input(); }
+        if (index == 14) { album-artist-field.focus-input(); }
+    }
+
+    function move-info-focus(index: int, backwards: bool) {
+        let step = backwards ? -1 : 1;
+        let next = index + step;
+        if (next < 0) { info.focus(); return; }
+        if (!root.raw-tags-open && step > 0 && index >= 12) { okay.focus(); return; }
+        if (next > 14) { okay.focus(); return; }
+        root.focus-info-field(next);
+    }
+
+    capture-key-pressed(event) => {
+        if (event.text == Key.Escape) { root.closed(); return accept; }
+        if (event.text == Key.Tab) {
+            // A focused field owns Tab so it can advance in form order. The
+            // panel otherwise advances between its tabs and action buttons.
+            if (root.current-tab == 1 && root.focused-info-field() >= 0) { reject; }
+            if (root.current-tab == 1 && info.has-focus) {
+                root.focus-info-field(event.modifiers.shift ? (root.raw-tags-open ? 14 : 11) : 0);
+                return accept;
+            }
+            let current = summary.has-focus ? 0 : (info.has-focus ? 1 : (artwork.has-focus ? 2 : (previous.has-focus ? 3 : (next.has-focus ? 4 : (okay.has-focus ? 5 : (cancel.has-focus ? 6 : (gallery.has-focus ? 8 : 7)))))));
+            root.move-focus(current, event.modifiers.shift);
+            return accept;
+        }
+        reject
+    }
+    key-pressed(event) => {
+        if ((summary.has-focus || info.has-focus || artwork.has-focus) && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+            let index = summary.has-focus ? 0 : (info.has-focus ? 1 : 2);
+            root.focus-index = mod(index + (event.text == Key.RightArrow ? 1 : 2), 3);
+            root.current-tab = root.focus-index == 2 ? 6 : root.focus-index;
+            root.focus-current();
+            return accept;
+        }
+        if (event.text == Key.Return) { root.accepted(); return accept; }
+        // Ctrl+V pastes a picture into the artwork list. Slint reports the
+        // control character, which is what Ctrl+R already relies on elsewhere.
+        if (root.current-tab == 6 && (event.text == "\u{0016}" || (event.modifiers.control && event.text.to-lowercase() == "v"))) {
+            root.artwork-paste();
+            return accept;
+        }
+        return accept;
+    }
+    Rectangle { background: Tokens.canvas; border-width: 1px; border-color: Tokens.divider; }
+    VerticalLayout {
+        padding: 0px; spacing: 0px;
+        // The title bar the mockup shows: a light strip, the title centred in it,
+        // and the close control at its right-hand end.
+        Rectangle {
+            height: 40px;
+            background: Tokens.chrome-top;
+            Text {
+                text: "Get Info";
+                color: Tokens.ink;
+                font-size: 15px;
+                font-weight: Tokens.font-weight-medium;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            close := Button {
+                x: parent.width - 38px;
+                y: 6px;
+                width: 28px;
+                height: 28px;
+                text: "×";
+                accessible-label: "Close Get Info";
+                clicked => { root.closed(); }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Tokens.divider; }
+        }
+        VerticalLayout {
+        padding: 20px; spacing: 10px;
+        VerticalLayout {
+            height: 42px; spacing: 3px;
+            Text { text: root.data.name; color: Tokens.ink; font-weight: Tokens.font-weight-medium; overflow: elide; }
+            Text { text: root.data.display-artist + (root.data.album == "" ? "" : " · " + root.data.album) + (root.data.year == "" || !root.show-album-year ? "" : " (" + root.data.year + ")"); color: Tokens.muted-ink; overflow: elide; }
+        }
+        Rectangle {
+            height: 24px;
+            HorizontalLayout {
+                height: parent.height - 1px;
+                spacing: 0px;
+                summary := InfoTab { title: "Summary"; active: root.current-tab == 0; chosen => { root.current-tab = 0; } }
+                info := InfoTab { title: "Info"; active: root.current-tab == 1; chosen => { root.current-tab = 1; } }
+                InfoTab { title: "Video"; active: false; enabled: false; }
+                InfoTab { title: "Sorting"; active: false; enabled: false; }
+                InfoTab { title: "Options"; active: false; enabled: false; }
+                InfoTab { title: "Lyrics"; active: false; enabled: false; }
+                artwork := InfoTab { title: "Artwork"; active: root.current-tab == 6; chosen => { root.current-tab = 6; } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Tokens.divider; }
+        }
+        body := ScrollView {
+            vertical-stretch: 1;
+            content-width: Math.max(0px, self.width - 14px);
+            content-height: root.current-tab == 6 ? self.height
+                : Math.max(330px, self.height) + (root.current-tab == 1 ? info-artist-chips.height + info-album-artist-chips.height + 140px + (root.raw-tags-open ? 124px : 0px) : 0px);
+            Rectangle {
+                width: body.content-width; height: body.content-height;
+                if root.current-tab == 0: VerticalLayout {
+                    spacing: 4px; padding: 8px;
+                    HorizontalLayout {
+                        spacing: 12px; height: 110px;
+                        Image { width: 110px; height: 110px; source: root.cover; image-fit: contain; accessible-label: "Track artwork"; }
+                        VerticalLayout {
+                            alignment: start; spacing: 3px;
+                            Text { text: root.data.name + (root.data.duration == "" ? "" : " (" + root.data.duration + ")"); color: Tokens.ink; font-weight: Tokens.font-weight-medium; overflow: elide; }
+                            Text { text: root.data.display-artist; color: Tokens.ink; overflow: elide; }
+                            Text { text: root.data.album; color: Tokens.ink; overflow: elide; }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Tokens.divider; }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        VerticalLayout {
+                            alignment: start; spacing: 3px;
+                            for pair in root.data.summary-left: HorizontalLayout {
+                                spacing: 5px;
+                                Text { text: pair.label + ":"; color: Tokens.ink; font-weight: Tokens.font-weight-medium; width: 92px; horizontal-alignment: right; }
+                                Text { text: pair.value; color: Tokens.ink; overflow: elide; }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: start; spacing: 3px;
+                            for pair in root.data.summary-right: HorizontalLayout {
+                                spacing: 5px;
+                                Text { text: pair.label + ":"; color: Tokens.ink; font-weight: Tokens.font-weight-medium; }
+                                Text { text: pair.value; color: Tokens.ink; overflow: elide; }
+                            }
+                        }
+                    }
+                    if root.data.import-source != "" : Text {
+                        text: root.data.import-source;
+                        color: Tokens.muted-ink;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    InfoField { label: "Where"; value: root.data.location; read-only: true; }
+                }
+                VerticalLayout {
+                    visible: root.current-tab == 1;
+                    padding: 4px; spacing: 3px;
+                    name-field := InfoField { label: "Name"; value <=> root.data.name; step-focus(backwards) => { root.move-info-focus(0, backwards); } }
+                    info-artist-chips := InfoPerformerChips {
+                        label: "Artist";
+                        names: root.data.artist-chips;
+                        editable: true;
+                        removed(index) => { root.performer-removed(index); }
+                    }
+                    add-performer-field := InfoField {
+                        label: "Add performer";
+                        value <=> root.new-performer-name;
+                        step-focus(backwards) => { root.move-info-focus(1, backwards); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 26px;
+                        CheckBox {
+                            text: "Featured guest";
+                            checked <=> root.new-performer-featured;
+                            height: 24px;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        add-performer-button := Button {
+                            text: "Add performer";
+                            width: 112px;
+                            height: 24px;
+                            enabled: root.new-performer-name != "";
+                            clicked => {
+                                root.performer-added(root.new-performer-name, root.new-performer-featured);
+                                root.new-performer-name = "";
+                            }
+                        }
+                    }
+                    info-album-artist-chips := InfoPerformerChips { label: "Album Artist"; names: root.data.album-artist-chips; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        year-field := InfoField { label: "Year"; value <=> root.data.year; width: 84px; step-focus(backwards) => { root.move-info-focus(2, backwards); } }
+                        track-number-field := InfoField { label: "Track Number"; value <=> root.data.track-number; width: 84px; step-focus(backwards) => { root.move-info-focus(3, backwards); } }
+                        disc-number-field := InfoField { label: "Disc Number"; value <=> root.data.disc-number; width: 84px; step-focus(backwards) => { root.move-info-focus(4, backwards); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    album-field := InfoField { label: "Album"; value <=> root.data.album; step-focus(backwards) => { root.move-info-focus(5, backwards); } }
+                    grouping-field := InfoField { label: "Grouping"; value <=> root.data.grouping; step-focus(backwards) => { root.move-info-focus(6, backwards); } }
+                    composer-field := InfoField { label: "Composer"; value <=> root.data.composer; step-focus(backwards) => { root.move-info-focus(7, backwards); } }
+                    comments-field := InfoField { label: "Comments"; value <=> root.data.comments; multiline: true; step-focus(backwards) => { root.move-info-focus(8, backwards); } }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        genre-field := InfoField { label: "Genre"; value <=> root.data.genre; horizontal-stretch: 1; step-focus(backwards) => { root.move-info-focus(9, backwards); } }
+                        compilation-field := InfoField { label: "Part of a compilation"; value <=> root.data.compilation; width: 150px; step-focus(backwards) => { root.move-info-focus(10, backwards); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        explicit-check := InfoCheck {
+                            horizontal-stretch: 1;
+                            label: "Explicit lyrics";
+                            checked <=> root.data.explicit;
+                            known: root.data.explicit-known;
+                            changed(checked) => { root.data.explicit-known = true; }
+                            step-focus(backwards) => { root.move-info-focus(11, backwards); }
+                        }
+                        if root.data.explicit-known: Rectangle {
+                            width: clear-text.preferred-width + 10px;
+                            height: 24px;
+                            background: transparent;
+                            clear-text := Text {
+                                text: "Clear";
+                                color: Tokens.muted-ink;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            TouchArea { clicked => { root.data.explicit = false; root.data.explicit-known = false; } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        raw-toggle := Button {
+                            text: root.raw-tags-open ? "Hide raw tags" : "Edit raw tags";
+                            width: 128px;
+                            height: 26px;
+                            clicked => { root.raw-tags-open = !root.raw-tags-open; }
+                        }
+                        Text {
+                            text: "Advanced tag input";
+                            color: Tokens.muted-ink;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    VerticalLayout {
+                        visible: root.raw-tags-open;
+                        spacing: 3px;
+                        artist-field := InfoField { label: "Raw Artist"; value <=> root.data.artist; step-focus(backwards) => { root.move-info-focus(13, backwards); } }
+                        album-artist-field := InfoField { label: "Raw Album Artist"; value <=> root.data.album-artist; step-focus(backwards) => { root.move-info-focus(14, backwards); } }
+                    }
+                    if root.metadata-status != "": Text {
+                        text: root.metadata-status;
+                        color: root.metadata-error ? Tokens.danger-ink : Tokens.secondary-ink;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                        height: 18px;
+                    }
+                }
+                gallery := ArtworkGallery {
+                    visible: root.current-tab == 6;
+                    width: parent.width; height: parent.height;
+                    items: root.artwork-items; status: root.artwork-status;
+                    busy: root.artwork-busy;
+                    cancel-work => { root.artwork-cancel-work(); }
+                    selected <=> root.artwork-selected;
+                    primary: root.artwork-primary;
+                    primary-requested => { root.artwork-set-primary(); }
+                    traverse(backwards) => { root.move-focus(8, backwards); }
+                    dismissed => { root.closed(); }
+                    find-online => { root.artwork-find-online(); }
+                    context-requested(at) => { root.artwork-context-requested(at); }
+                    add-requested => { root.artwork-add(); }
+                    replace-requested => { root.artwork-replace(); }
+                    remove-requested => { root.artwork-remove(); }
+                }
+            }
+        }
+        Text { text: "Metadata edits are saved to the Eternal library. Cover-art changes are saved to the file."; color: Tokens.muted-ink; font-size: 11px; height: 16px; }
+        HorizontalLayout {
+            spacing: 8px;
+            previous := Button { text: "Previous"; enabled: root.has-previous && !root.artwork-busy; clicked => { root.navigate(-1); } }
+            next := Button { text: "Next"; enabled: root.has-next && !root.artwork-busy; clicked => { root.navigate(1); } }
+            Rectangle { horizontal-stretch: 1; }
+            cancel := Button { text: "Cancel"; clicked => { root.closed(); } }
+            okay := PrimaryButton { text: "OK"; enabled: !root.artwork-busy; clicked => { root.accepted(); } }
+        }
+        }
+    }
+}

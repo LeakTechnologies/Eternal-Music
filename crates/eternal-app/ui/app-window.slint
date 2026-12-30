@@ -1,0 +1,2720 @@
+import { ArtworkSaveConfirmation } from "artwork-save-confirmation.slint";
+export { AboutWindow } from "about.slint";
+import { ScrollingTitle } from "scrolling-title.slint";
+import { ExplicitBadge } from "explicit-badge.slint";
+import { PlayerModeIcon } from "player-mode-icon.slint";
+import { Button, LineEdit, Slider, VerticalBox, HorizontalBox, Palette, ScrollView, CheckBox } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+import { VolumeSlider } from "volume-slider.slint";
+import { TransportButton, TransportPill } from "transport-button.slint";
+import { TrackTable } from "track-table.slint";
+import { LibraryViewBar } from "library-view-bar.slint";
+import { CoverFlow, CoverFlowItem, CoverFlowTrack } from "cover-flow.slint";
+import { PlaylistLibrary, PlaylistLibraryItem } from "playlist-library.slint";
+import { PlaylistHero } from "playlist-hero.slint";
+import { AlbumGrid, AlbumGridItem, AlbumGridTrack } from "album-grid.slint";
+import { GroupAlbum, GroupBrowser, GroupEntry, GroupTrack } from "group-browser.slint";
+import { ColumnBrowser, BrowserEntry } from "column-browser.slint";
+import { Scrubber } from "scrubber.slint";
+import { ImportConvertPanel } from "import-convert.slint";
+import { CdImportControls } from "cd-import-controls.slint";
+import { PreferencesPanel } from "preferences.slint";
+import { ArtworkItem } from "artwork-gallery.slint";
+import { GetInfoPanel, InfoData } from "get-info.slint";
+import { AlbumInfoPanel, AlbumInfoData } from "album-info.slint";
+import { DeletePanel } from "delete-dialog.slint";
+import { MissingPanel } from "missing-panel.slint";
+import { PlaylistDeletePanel, PlaylistPanel } from "playlist-dialog.slint";
+import { NowPlayingBox } from "now-playing-box.slint";
+import { IdleDisplay } from "idle-display.slint";
+import { ArtworkPlaceholder } from "artwork-placeholder.slint";
+import { SourceList, SourceRow } from "source-list.slint";
+import { NewPopularPanel, NewPopularRow } from "new-popular-panel.slint";
+import { MenuBarRow, MenuPanel, SubMenuPanel, MenuEntry } from "menu-bar.slint";
+import { ContextSheet } from "context-sheet.slint";
+import { ScrobblingPanel } from "scrobbling-panel.slint";
+// Interface faces. Both families ship Regular/Medium/Bold and are embedded in
+// the executable at build time; the licence texts sit next to the font files in
+// crates/eternal-app/assets/fonts.
+import "../assets/fonts/Roboto-Regular.ttf";
+import "../assets/fonts/Roboto-Medium.ttf";
+import "../assets/fonts/Roboto-Bold.ttf";
+import "../assets/fonts/Poppins-Regular.ttf";
+import "../assets/fonts/Poppins-Medium.ttf";
+import "../assets/fonts/Poppins-Bold.ttf";
+import "../assets/fonts/Michroma-Regular.ttf";
+import "../assets/fonts/CreatoDisplay-Regular.otf";
+import "../assets/fonts/CreatoDisplay-Medium.otf";
+import "../assets/fonts/CreatoDisplay-Bold.otf";
+import "../assets/fonts/InstrumentSans-Regular.ttf";
+import "../assets/fonts/InstrumentSans-Medium.ttf";
+import "../assets/fonts/InstrumentSans-Bold.ttf";
+import "../assets/fonts/PlusJakartaSans-Regular.ttf";
+import "../assets/fonts/PlusJakartaSans-Medium.ttf";
+import "../assets/fonts/PlusJakartaSans-Bold.ttf";
+import "../assets/fonts/IBMPlexSans-Regular.ttf";
+import "../assets/fonts/IBMPlexSans-Medium.ttf";
+import "../assets/fonts/IBMPlexSans-Bold.ttf";
+import "../assets/fonts/Manrope-Regular.ttf";
+import "../assets/fonts/Manrope-Medium.ttf";
+import "../assets/fonts/Manrope-Bold.ttf";
+import "../assets/fonts/Inter-Regular.ttf";
+import "../assets/fonts/Inter-Medium.ttf";
+import "../assets/fonts/Inter-Bold.ttf";
+import "../assets/fonts/SourceSans3-Regular.ttf";
+import "../assets/fonts/SourceSans3-Medium.ttf";
+import "../assets/fonts/SourceSans3-Bold.ttf";
+import "../assets/fonts/IBMPlexMono-Regular.ttf";
+import "../assets/fonts/IBMPlexMono-Medium.ttf";
+import "../assets/fonts/IBMPlexMono-Bold.ttf";
+import "../assets/fonts/JetBrainsMono-Regular.ttf";
+import "../assets/fonts/JetBrainsMono-Medium.ttf";
+import "../assets/fonts/JetBrainsMono-Bold.ttf";
+import "../assets/fonts/GeistMono-Regular.ttf";
+import "../assets/fonts/GeistMono-Medium.ttf";
+import "../assets/fonts/GeistMono-Bold.ttf";
+import "../assets/fonts/IBMPlexSerif-Regular.ttf";
+import "../assets/fonts/IBMPlexSerif-Medium.ttf";
+import "../assets/fonts/IBMPlexSerif-Bold.ttf";
+
+export struct SyncDevice { id: string, name: string, pairings: int, downloads: int, subscriptions: int }
+export struct SyncPlayback { device: string, title: string, artist: string, state: string }
+
+component SyncButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> caution: false;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    width: 96px;
+    height: 24px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.caution ? Tokens.caution-border : Tokens.divider;
+    background: root.caution ? Tokens.caution-background : Tokens.chrome;
+    Text {
+        text: root.label;
+        color: root.caution ? Tokens.caution-ink : Tokens.ink;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+
+/// The current track's five-star rating, kept inside the player LCD rather
+/// than the window's utility strip. Clicking a star uses the same
+/// host-authoritative callback as the table rating cell.
+component PlayerStars inherits Rectangle {
+    in property <int> rating: 0;
+    callback requested(int);
+    width: 60px;
+    height: 14px;
+    background: transparent;
+    for star in 5: Rectangle {
+        x: star * 12px;
+        width: 12px;
+        height: 14px;
+        background: transparent;
+        accessible-role: button;
+        accessible-label: star < root.rating
+            ? "Current rating: " + (star + 1) + " of 5 stars"
+            : "Set rating to " + (star + 1) + " stars";
+        accessible-action-default => { root.requested(star + 1); }
+        Text {
+            text: star < root.rating ? "★" : "☆";
+            color: star < root.rating ? #f2f2f2 : #ffffff88;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        TouchArea {
+            width: parent.width;
+            height: parent.height;
+            mouse-cursor: pointer;
+            clicked => { root.requested(star + 1); }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    init => {
+        root.compact-player = root.width < 820px;
+        root.playlist-hero-stacked = root.width < Tokens.sidebar-width + 536px;
+        Tokens.theme-id = root.theme-choice;
+        Palette.color-scheme = Tokens.widget-scheme;
+        // The library list takes the keyboard, so the space bar plays and the
+        // Alt key reaches the menu bar.
+        library-focus.focus();
+    }
+    title: "Eternal";
+    // A themed copy is supplied by the host at startup and whenever the
+    // appearance changes. The executable's embedded file icon remains static.
+    in-out property <image> window-icon: @image-url("../../../assets/branding/marks/eternal-256.png");
+    icon: root.window-icon;
+    preferred-width: 1180px; preferred-height: 760px;
+    min-width: 700px; min-height: 294px;
+    default-font-family: root.interface-font;
+    // The operating system's text-size zoom, as a multiplier on the interface
+    // fonts. Display scaling is separate: the process is per-monitor DPI aware
+    // and everything is laid out in logical pixels, so the window manager
+    // already scales the whole interface. Windows' accessibility "Text size"
+    // setting is not applied by the window manager to an application that
+    // embeds its own fonts, so it is read at startup and applied here.
+    in property <float> text-scale: 1.0;
+    out property <length> body-size: 13px * root.text-scale;
+    out property <length> title-size: 20px * root.text-scale;
+    out property <length> caption-size: 11px * root.text-scale;
+    default-font-size: root.body-size;
+    default-font-weight: Tokens.font-weight-regular;
+    background: Tokens.canvas;
+    // The source rows, with their section headers.
+    in property <[SourceRow]> sources;
+    in property <[SourceRow]> disc-sources;
+    in property <bool> new-popular-has-highlight: false;
+    in property <string> new-popular-title: "";
+    in property <string> new-popular-artist: "";
+    in property <string> new-popular-timer: "";
+    in property <image> new-popular-cover;
+    in property <bool> new-popular-has-cover: false;
+    in property <[NewPopularRow]> new-popular-rows;
+    callback new-popular-highlight-clicked();
+    callback new-popular-row-clicked(int);
+    in-out property <bool> sync-open: false;
+    in property <bool> sync-running: false;
+    in property <bool> sync-busy: false;
+    in property <bool> sync-error: false;
+    in property <string> sync-address: "";
+    in property <string> sync-tailscale-address: "";
+    in property <string> sync-code: "";
+    in property <string> sync-code-expiry: "";
+    in property <string> sync-pair-lockout: "";
+    in property <string> sync-tls-fingerprint: "";
+    in property <string> sync-message: "Off.";
+    in property <string> sync-diagnostics-message: "";
+    in property <[SyncDevice]> sync-devices;
+    in property <[SyncPlayback]> sync-playback;
+    in-out property <string> sync-confirm: "";
+    in-out property <string> sync-confirm-name: "";
+    in-out property <string> sync-name;
+    in property <string> sync-name-message;
+    callback sync-name-save(string);
+    in property <bool> sync-auto-start;
+    callback sync-auto-start-changed(bool);
+    in property <bool> sync-lan-enabled;
+    in property <bool> sync-lan-active;
+    in property <string> sync-lan-status: "Off";
+    in property <string> sync-tailscale-status: "Off";
+    callback sync-lan-changed(bool);
+    in property <bool> sync-login-start;
+    in property <bool> sync-login-supported;
+    callback sync-login-start-changed(bool);
+    callback sync-start();
+    callback sync-stop();
+    callback sync-refresh();
+    callback sync-devices-refresh();
+    callback sync-diagnostics-export();
+    callback sync-revoke(string);
+    in property <[MenuEntry]> media-entries;
+    in property <[[string]]> disc-rows;
+    in property <string> disc-title;
+    in property <string> disc-summary;
+    in-out property <bool> disc-open: false;
+    in-out property <int> selected-disc: -1;
+    in-out property <int> disc-selected-row: -1;
+    in property <int> disc-playing-row: -1;
+    in property <bool> disc-can-play: false;
+    in property <[int]> disc-row-status;
+    in property <bool> disc-import-status-visible: false;
+    in-out property <bool> source-picker-open: false;
+    callback disc-selected(int);
+    // A right click on a CD row in the Devices section.
+    callback disc-source-context-requested(int, Point);
+    callback source-context-requested(int, Point);
+    callback playlist-expander-toggled();
+    callback disc-activate(int);
+    callback disc-toggle(int);
+    callback disc-transport(int);
+    callback disc-row-pointer(int, bool, Point);
+    callback media-chosen(string);
+    in property <[[string]]> rows;
+    in property <[image]> row-artworks;
+    in property <[bool]> row-explicit;
+    // The row the player is on, so the table can mark it. -1 when nothing plays.
+    in property <int> playing-row: -1;
+    // Which column sorts the table, and which way. 0 is the library's own order.
+    in property <int> sort-column: 0;
+    in property <bool> sort-ascending: true;
+    // The Songs table's twelve editable column widths, in table order.
+    in-out property <[length]> column-widths: [45px, 28px, 200px, 59px, 125px, 125px, 80px, 79px, 45px, 150px, 150px, 50px, 130px, 70px, 80px, 90px, 70px, 70px, 80px, 100px, 100px, 50px, 50px, 130px, 180px, 80px, 70px, 100px, 100px, 90px, 200px];
+    // Visible Songs-table columns by original index. The CD table has its own
+    // fixed set.
+    in-out property <[int]> visible-columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    in-out property <bool> show-column-headers: true;
+    callback column-resized(int, length);
+    callback column-reordered(int, int);
+    callback header-clicked(int);
+    callback header-context-clicked(int, Point);
+    // The view header's own controls.
+    in property <bool> shuffle: false;
+    // A song has been asked for and the player has not produced sound yet.
+    // Raised when playback is requested and cleared once the player reports
+    // that it is playing, so a slow start reads as work rather than a freeze.
+    in-out property <bool> loading: false;
+    // 0 = off, 1 = repeat all, 2 = repeat one.
+    in property <int> repeat-mode: 0;
+    callback play-view();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    in-out property <int> selected-row: -1;
+    in-out property <int> selected-source: 0;
+    in property <int> library-view: 4;
+    callback library-view-changed(int);
+    // The Songs column browser. The Rust model owns the filtering; this only
+    // presents the three columns and the selected rows.
+    in property <bool> column-browser: false;
+    in property <[BrowserEntry]> browser-genres;
+    in property <[BrowserEntry]> browser-artists;
+    in property <[BrowserEntry]> browser-albums;
+    in property <[BrowserEntry]> browser-composers;
+    in property <[BrowserEntry]> browser-groupings;
+    in-out property <int> browser-genre-selected: 0;
+    in-out property <int> browser-artist-selected: 0;
+    in-out property <int> browser-album-selected: 0;
+    in-out property <int> browser-composer-selected: 0;
+    in-out property <int> browser-grouping-selected: 0;
+    in property <bool> browser-show-genres: true;
+    in property <bool> browser-show-artists: true;
+    in property <bool> browser-show-albums: true;
+    in property <bool> browser-show-composers: false;
+    in property <bool> browser-show-groupings: false;
+    in-out property <bool> browser-lead-artists-only: false;
+    callback browser-selected(int, int);
+    callback browser-lead-artists-only-changed(bool);
+    callback toggle-column-browser();
+    // Cover Flow is a view mode of Albums, not another library tab. The Rust
+    // model owns the album grouping and queue order; this is only presentation.
+    in property <bool> cover-flow: false;
+    in property <[CoverFlowItem]> cover-flow-items;
+    in property <[CoverFlowTrack]> cover-flow-tracks;
+    in-out property <int> cover-flow-current: 0;
+    in property <string> cover-flow-title;
+    in property <string> cover-flow-artist;
+    callback cover-flow-selected(int);
+    callback cover-flow-activated(int);
+    callback cover-flow-track-activated(int);
+    callback cover-flow-exit();
+    // Albums use a real grid with a selected-album track list. Artists and
+    // Genres keep the grouped table until their detail models are implemented.
+    in property <[PlaylistLibraryItem]> playlist-library-items;
+    in-out property <int> playlist-library-current: 0;
+    in property <bool> playlist-library-visible: false;
+    callback playlist-opened(int);
+    callback playlist-library-context(int, Point);
+    in property <[AlbumGridItem]> album-grid-items;
+    in property <int> album-grid-total-items: 0;
+    in property <int> album-grid-window-start: 0;
+    in property <bool> album-grid-selected-has-cover: false;
+    in property <image> album-grid-selected-cover;
+    in property <bool> album-grid-selected-has-accent: false;
+    in property <color> album-grid-selected-cover-accent: transparent;
+    in property <int> album-grid-selected-track-count: 0;
+    in property <[AlbumGridTrack]> album-grid-tracks;
+    in-out property <int> album-grid-current: 0;
+    in-out property <bool> album-grid-expanded: false;
+    in-out property <length> album-grid-scroll-y: 0px;
+    in property <string> album-grid-title;
+    in property <string> album-grid-artist;
+    in-out property <length> album-grid-tracks-height;
+    callback album-grid-selected(int);
+    callback album-grid-album-selected(int, bool, bool);
+    callback album-grid-activated(int);
+    callback album-grid-track-activated(int);
+    callback album-grid-window-requested(int, int);
+    out property <int> album-cover-start: album-grid.cover-start;
+    out property <int> album-cover-end: album-grid.cover-end;
+    in property <int> album-filter-count: 0;
+    in property <string> album-sort-label: "Library order";
+    in property <bool> album-sort-ascending: true;
+    callback album-filter-requested(Point);
+    callback album-sort-requested(Point);
+    public function reveal-current-album() { album-grid.reveal-current(); }
+    in property <[GroupEntry]> group-browser-groups;
+    in property <[GroupTrack]> group-browser-tracks;
+    in property <[GroupTrack]> group-browser-top-tracks;
+    in property <[GroupTrack]> group-browser-album-tracks;
+    in property <[GroupTrack]> group-browser-collaboration-tracks;
+    in property <bool> group-browser-has-collaborations;
+    in property <[GroupTrack]> group-browser-appears-tracks;
+    in property <bool> group-browser-has-appears-on;
+    in property <string> group-browser-album-title;
+    in property <string> group-browser-album-subtitle;
+    in property <[GroupAlbum]> group-browser-albums;
+    in property <int> group-browser-album-filter-count: 0;
+    in property <string> group-browser-album-sort-label: "Release year";
+    in property <bool> group-browser-album-sort-ascending: true;
+    callback group-browser-album-filter-requested(Point);
+    callback group-browser-album-sort-requested(Point);
+    in-out property <int> group-browser-current: 0;
+    in property <string> group-browser-title;
+    in property <string> group-browser-subtitle;
+    in property <bool> group-browser-profile-visible: false;
+    in property <image> group-browser-portrait;
+    in property <bool> group-browser-has-portrait: false;
+    in property <string> group-browser-tags;
+    in property <string> group-browser-profile;
+    in-out property <string> group-browser-artist-query;
+    callback group-browser-artist-query-changed(string);
+    callback group-browser-selected(int);
+    callback group-browser-activated(int);
+    callback group-browser-track-activated(int);
+    callback group-browser-top-track-activated(int);
+    callback group-browser-album-track-activated(int);
+    callback group-browser-collaboration-track-activated(int);
+    callback group-browser-appears-track-activated(int);
+    callback group-browser-play-artist();
+    callback group-browser-shuffle-artist();
+    callback group-browser-album-opened(int);
+    in-out property <length> table-scroll <=> track-table.scroll;
+    out property <length> table-scroll-limit: track-table.scroll-limit;
+    in property <string> view-title: "Music";
+    in property <string> summary: "Import a library XML export to begin";
+    in-out property <bool> artist-all-credits: false;
+    callback artist-all-credits-changed(bool);
+    // The playlist collection header. The four cover slots rotate one tile at
+    // a time; the palette is derived from the current collage.
+    in property <bool> playlist-hero-visible: false;
+    // The identity row needs 536 px of content width: artwork, a readable
+    // title column, both actions and the hero padding. The sidebar width is
+    // part of the window, so the threshold is derived from the actual chrome
+    // rather than a separate magic breakpoint.
+    in-out property <bool> playlist-hero-stacked: false;
+    in property <string> playlist-hero-title;
+    in property <string> playlist-hero-meta;
+    in property <image> playlist-cover-0;
+    in property <image> playlist-cover-1;
+    in property <image> playlist-cover-2;
+    in property <image> playlist-cover-3;
+    in property <image> playlist-previous-cover-0;
+    in property <image> playlist-previous-cover-1;
+    in property <image> playlist-previous-cover-2;
+    in property <image> playlist-previous-cover-3;
+    in property <bool> playlist-cover-0-visible: false;
+    in property <bool> playlist-cover-1-visible: false;
+    in property <bool> playlist-cover-2-visible: false;
+    in property <bool> playlist-cover-3-visible: false;
+    in property <bool> playlist-previous-cover-0-visible: false;
+    in property <bool> playlist-previous-cover-1-visible: false;
+    in property <bool> playlist-previous-cover-2-visible: false;
+    in property <bool> playlist-previous-cover-3-visible: false;
+    in property <bool> playlist-alternate: false;
+    in property <[color]> playlist-lava-palette: [];
+    in property <[color]> artist-lava-palette: [];
+    in property <string> now-playing: "Eternal";
+    in property <string> now-track-key;
+    in property <string> now-artist;
+    in property <string> now-album;
+    in property <string> now-quality;
+    in property <bool> now-festive: false;
+    in property <bool> now-explicit: false;
+    in property <string> now-time;
+    in property <string> now-remaining-time;
+    /// The current track's rating in whole stars, 0-5.
+    in property <int> now-rating: 0;
+    /// False for a CD or when no rateable library track owns the player.
+    in property <bool> player-rating-visible: false;
+    callback player-rating-requested(int);
+    private property <bool> show-remaining-time: false;
+    private property <bool> compact-player: false;
+    changed width => {
+        root.compact-player = root.width < 820px;
+        root.playlist-hero-stacked = root.width < Tokens.sidebar-width + 536px;
+    }
+    // The cover of the playing track, shown in the display the way the original
+    // shows it. Empty when the track carries no artwork.
+    in property <image> artwork;
+    in property <string> message;
+    in property <string> playback-error;
+    in property <bool> busy;
+    in property <bool> playing;
+    in property <bool> can-play;
+    in property <bool> active-playback;
+    private property <bool> can-transport: root.can-play || root.active-playback || (root.disc-open && root.disc-can-play);
+    in-out property <float> position;
+    in property <float> duration;
+    // True while the pointer is dragging the scrubber. The position is not
+    // written from the player while this is set, so the drag is not fought.
+    in-out property <bool> seeking: false;
+    in-out property <float> volume-value: 100;
+    // A name in the source list that does not fit is shown in full on hover.
+    // The window owns the tooltip because a row cannot draw outside the sidebar
+    // without the table painting over it.
+    in-out property <string> tooltip-text: "";
+    in-out property <length> tooltip-y: 0px;
+    public function show-tooltip(text: string, y: length) {
+        root.tooltip-text = text;
+        root.tooltip-y = y;
+    }
+    public function hide-tooltip() {
+        root.tooltip-text = "";
+    }
+    // The cover in the corner of the source list, and its full-window view.
+    in property <bool> has-now-playing: false;
+    in property <bool> has-artwork: false;
+    in-out property <bool> artwork-expanded: false;
+    in property <[ArtworkItem]> artwork-lightbox-items;
+    in-out property <int> artwork-lightbox-selected: 0;
+    private property <int> artwork-lightbox-count: root.artwork-lightbox-items.length;
+    private property <int> artwork-lightbox-current: Math.max(0, Math.min(root.artwork-lightbox-count - 1, root.artwork-lightbox-selected));
+    callback artwork-lightbox-requested();
+    // The artist portrait opens the same full-window view as the playing cover.
+    in-out property <bool> portrait-expanded: false;
+    // The menu bar, as the original lays it out: File, Edit, View, Controls,
+    // Store, Advanced, Help. Items whose feature does not exist yet are shown
+    // greyed out rather than hidden, so the shape of the original is visible.
+    in-out property <bool> show-menu-bar: true;
+    // Whether album titles append their release year. The explicit Year field
+    // in Get Info remains visible; this only controls the title suffix.
+    in-out property <bool> show-album-year: true;
+    // Featured-artist display billing; stored credits and raw tags never change.
+    in-out property <string> feature-billing: "feat.";
+    in-out property <bool> discord-presence: false;
+    // Alt shows and hides the bar for this session without touching the saved
+    // preference: the preference is what the "Show menu bar" item changes, and
+    // the key is a look at the bar, not an edit of the setting. With the
+    // preference on, Alt puts the bar away; with it off, Alt brings it back.
+    // With "Show menu bar" on, the bar is always visible and Alt moves the
+    // keyboard onto it (then back to the library). With it off, the bar is
+    // hidden and Alt shows it for a visit; that is the only way back once the
+    // preference has been turned off.
+    private property <bool> menu-bar-peek: false;
+    private property <bool> menu-bar-visible: root.show-menu-bar || root.menu-bar-peek;
+    // The menu title the keyboard is on, or -1 when the library has the
+    // keyboard. The bar can be focused without opening a menu.
+    in-out property <int> menu-bar-focus: -1;
+    // Closing a menu also ends the bar's keyboard focus, so a title does not
+    // stay highlighted after the panel is gone.
+    changed open-menu => {
+        if (root.open-menu < 0) {
+            root.menu-bar-focus = -1;
+        }
+    }
+    function toggle-menu-focus() {
+        library-focus.focus();
+        // Close first: the open-menu change clears the old focus marker.
+        root.open-menu = -1;
+        root.open-sub = -1;
+        root.menu-highlight = -1;
+        if (root.show-menu-bar) {
+            root.menu-bar-focus = root.menu-bar-focus >= 0 ? -1 : 0;
+        } else {
+            root.menu-bar-peek = !root.menu-bar-peek;
+            root.menu-bar-focus = root.menu-bar-peek ? 0 : -1;
+        }
+    }
+    changed show-menu-bar => {
+        root.menu-bar-peek = false;
+        root.menu-bar-focus = -1;
+        root.open-menu = -1;
+        root.open-sub = -1;
+        root.menu-highlight = -1;
+        // The menu that toggled the preference is gone; put the keyboard back
+        // where Alt is handled instead of leaving it nowhere.
+        library-focus.focus();
+    }
+    // The accent tone the widgets are tinted with. The platform's own value is
+    // read by the application, which needs a system call for it.
+    // Which accent tone and interface family are in use, so the menu can show
+    // the current choice. The legacy classic accent id and "system" are
+    // platform's own; the font names match the choices in the Settings menu.
+    in property <string> accent-choice: "itunes";
+    in property <string> font-choice: "roboto";
+    // The stable appearance identifier. Rust sets it before the window is
+    // shown and whenever Preferences chooses another theme. Tokens follows it,
+    // and the stock widgets follow Tokens' colour scheme.
+    in-out property <string> theme-choice: "eternal-light";
+    in-out property <string> album-lava-choice: "selected";
+    in-out property <string> winter-frost-choice: "off";
+    in property <[string]> theme-options;
+    in-out property <int> theme-selected: 0;
+    callback theme-index-changed(int);
+    in property <[string]> font-options;
+    in-out property <int> font-selected: 0;
+    callback font-index-changed(int);
+    // The host resolves the full catalogue in Rust and writes the semantic
+    // colours here in one fixed order. Keeping the array on the window avoids
+    // putting sixty static palettes into the Slint compiler.
+    in-out property <[color]> theme-colors: [];
+    in property <bool> theme-dark: false;
+    changed theme-choice => {
+        Tokens.theme-id = root.theme-choice;
+        Palette.color-scheme = Tokens.widget-scheme;
+    }
+    changed theme-dark => {
+        Tokens.widget-scheme = root.theme-dark ? ColorScheme.dark : ColorScheme.light;
+        Palette.color-scheme = Tokens.widget-scheme;
+    }
+    changed theme-colors => {
+        if (root.theme-colors.length >= 36) {
+            Tokens.chrome = root.theme-colors[0];
+            Tokens.sidebar = root.theme-colors[1];
+            Tokens.ink = root.theme-colors[2];
+            Tokens.divider = root.theme-colors[3];
+            Tokens.canvas = root.theme-colors[4];
+            Tokens.chrome-top = root.theme-colors[5];
+            Tokens.player-bar-top = root.theme-colors[6];
+            Tokens.player-bar-bottom = root.theme-colors[7];
+            Tokens.navigation = root.theme-colors[8];
+            Tokens.lcd-top = root.theme-colors[9];
+            Tokens.lcd-bottom = root.theme-colors[10];
+            Tokens.lcd-border = root.theme-colors[11];
+            Tokens.lcd-wordmark = root.theme-colors[12];
+            Tokens.lcd-wordmark-highlight = root.theme-colors[13];
+            Tokens.secondary-ink = root.theme-colors[14];
+            Tokens.muted-ink = root.theme-colors[15];
+            Tokens.caution-background = root.theme-colors[16];
+            Tokens.caution-hover = root.theme-colors[17];
+            Tokens.caution-pressed = root.theme-colors[18];
+            Tokens.caution-border = root.theme-colors[19];
+            Tokens.caution-ink = root.theme-colors[20];
+            Tokens.disabled-ink = root.theme-colors[21];
+            Tokens.caption-ink = root.theme-colors[22];
+            Tokens.status = root.theme-colors[23];
+            Tokens.status-ink = root.theme-colors[24];
+            Tokens.accent = root.theme-colors[25];
+            Tokens.accent-ink = root.theme-colors[26];
+            Tokens.success-ink = root.theme-colors[27];
+            Tokens.danger-ink = root.theme-colors[28];
+            Tokens.selection = root.theme-colors[29];
+            Tokens.selection-ink = root.theme-colors[30];
+            Tokens.stripe = root.theme-colors[31];
+            Tokens.sidebar-selection = root.theme-colors[32];
+            Tokens.tooltip-background = root.theme-colors[33];
+            Tokens.tooltip-border = root.theme-colors[34];
+            Tokens.tooltip-ink = root.theme-colors[35];
+        }
+    }
+    // The active theme's accent, exposed so the host can tint the stock widget
+    // context without carrying a second copy of the palette.
+    out property <color> theme-accent: Tokens.accent;
+
+    // The host supplies the current song's artwork accent when it has one.
+    // The theme accent remains the live fallback for idle, missing artwork and
+    // failed extraction.
+    in property <bool> transport-artwork-accent: false;
+    in property <color> transport-artwork-color: #000000;
+    in property <color> transport-artwork-ink: #ffffff;
+    in property <bool> reduce-motion: false;
+    out property <color> transport-accent: root.transport-artwork-accent
+        ? root.transport-artwork-color : Tokens.accent;
+    out property <color> transport-accent-ink: root.transport-artwork-accent
+        ? root.transport-artwork-ink : Tokens.accent-ink;
+    animate transport-accent { duration: root.reduce-motion ? 0ms : 160ms; easing: ease-out; }
+    animate transport-accent-ink { duration: root.reduce-motion ? 0ms : 160ms; easing: ease-out; }
+    // The desktop player display gets the same animated artwork field as the
+    // phone and TV. Rust evaluates a small image and Slint stretches it across
+    // the display. The complete artwork palette lives in Rust, not in theme
+    // properties, so an active field cannot pick up window chrome.
+    in-out property <image> player-lava;
+    // The library background field is separate from the player-bar LCD field:
+    // Albums/Artists/Playlists can show a view-specific field, but the player
+    // bar always follows the playing track's artwork palette.
+    in-out property <image> library-lava;
+    in-out property <image> player-frost;
+    in property <bool> frost-active: false;
+    /// The selected album's eight cover tones while the Albums view is open.
+    in-out property <[color]> album-lava-palette: [];
+    in-out property <float> player-lava-scrim: 0.0;
+    out property <color> theme-ink: Tokens.ink;
+    out property <color> theme-canvas: Tokens.canvas;
+    // The interface family and the display face that goes with it. They start
+    // at the theme's values and are changed by the Settings menu.
+    in property <string> interface-font: Tokens.font-family;
+    in property <string> display-font: Tokens.display-family;
+    // The operating system's text-size zoom. The theme takes it from here, so
+    // every font size in the interface follows one value.
+    // The menu bar's state: the titles, the entries of the open menu and of
+    // its sub-menu, which menu is open, and the row the keyboard is on.
+    in property <[string]> menu-letters: ["f", "e", "v", "c", "s", "a", "h", "n"];
+    /// The menu whose accelerator letter this is, or -1. Written as explicit
+    /// comparisons because a Slint function cannot loop, and indexing the same
+    /// array keeps the letters in one place.
+    pure function menu-index-for(letter: string) -> int {
+        if root.menu-letters.length > 0 && letter == root.menu-letters[0] { return 0; }
+        if root.menu-letters.length > 1 && letter == root.menu-letters[1] { return 1; }
+        if root.menu-letters.length > 2 && letter == root.menu-letters[2] { return 2; }
+        if root.menu-letters.length > 3 && letter == root.menu-letters[3] { return 3; }
+        if root.menu-letters.length > 4 && letter == root.menu-letters[4] { return 4; }
+        if root.menu-letters.length > 5 && letter == root.menu-letters[5] { return 5; }
+        if root.menu-letters.length > 6 && letter == root.menu-letters[6] { return 6; }
+        if root.menu-letters.length > 7 && letter == root.menu-letters[7] { return 7; }
+        return -1;
+    }
+    in-out property <int> menu-highlight: -1;
+    // The preferences dialog, opened from Edit > Preferences.
+    in-out property <bool> conversion-open: false;
+    private property <bool> conversion-modal-open: root.conversion-open && root.conversion-source == 0;
+    // An inline panel leaves other navigation usable, but one worker still owns
+    // the shared conversion settings until it finishes.
+    private property <int> conversion-active-source: 0;
+    changed conversion-busy => { if (root.conversion-busy) { root.conversion-active-source = root.conversion-source; } }
+    changed conversion-source => {
+        if (root.conversion-busy && root.conversion-source != root.conversion-active-source) {
+            root.conversion-source = root.conversion-active-source;
+        }
+    }
+    in-out property <int> conversion-source: 0;
+    in property <bool> conversion-busy;
+    in property <bool> conversion-has-files;
+    in property <string> conversion-status;
+    in property <string> conversion-cd-status;
+    in property <float> conversion-progress: 0;
+    in property <string> conversion-progress-label: "";
+    // A disc the catalogue named: its release above the track list, instead of a
+    // scrolling block of text.
+    in property <bool> disc-named: false;
+    in property <string> disc-album;
+    in property <string> disc-artist;
+    in property <string> disc-year;
+    in property <[[string]]> disc-track-rows;
+    // The chosen files, one row each, so a mistake can be taken out of the list
+    // without choosing everything again.
+    in property <[string]> conversion-queue;
+    // The current encoder's own settings. The lists come from the host because
+    // which values a format accepts belongs to the format.
+    in property <[string]> conversion-bit-rates;
+    in property <[string]> conversion-sample-rates;
+    in property <bool> conversion-bit-rate-visible;
+    in property <bool> conversion-sample-rate-visible;
+    in-out property <int> conversion-bit-rate: 0;
+    in-out property <int> conversion-sample-rate: 0;
+    in-out property <int> conversion-channels: 0;
+    in-out property <string> conversion-destination;
+    in-out property <int> conversion-encoder: 0;
+    in-out property <bool> conversion-add: true;
+    callback conversion-choose();
+    callback conversion-browse();
+    callback conversion-scan-cd();
+    callback conversion-start();
+    callback conversion-stop();
+    callback conversion-remove-from-queue(int);
+    // Add one path to the queue, as a drop or a table action would. The picker
+    // is not the only way files should be able to get there.
+    callback conversion-queue-add(string);
+    /// Queue the highlighted song (or the playing one) for conversion.
+    callback conversion-add-selection();
+    callback get-missing-metadata();
+    callback conversion-encoder-changed(int);
+    // Closing the panel is the moment its choices are worth remembering: a
+    // conversion that was set up but not run still carries a decision.
+    callback conversion-closed();
+    changed conversion-open => { if (!root.conversion-open) { library-focus.focus(); } }
+    in-out property <bool> preferences-open: false;
+    changed preferences-open => {
+        if (root.preferences-open) {
+            root.open-menu = -1;
+            root.open-sub = -1;
+        } else {
+            library-focus.focus();
+        }
+    }
+    in-out property <bool> get-info-open: false;
+    in-out property <bool> album-info-open: false;
+    in-out property <AlbumInfoData> album-info-data;
+    in property <string> album-info-status;
+    in property <bool> album-info-error: false;
+    callback album-info-accepted();
+    callback album-info-closed();
+
+    in-out property <bool> identify-open: false;
+    in-out property <string> identify-title: "Identify Album";
+    in-out property <string> identify-status: "";
+    in-out property <[string]> identify-candidates: [];
+    in-out property <int> identify-selected: -1;
+    callback identify-closed();
+    callback identify-select(int);
+    callback identify-apply();
+    in-out property <int> info-tab: 0;
+    in property <[ArtworkItem]> info-artwork-items;
+    in property <string> info-artwork-status;
+    in-out property <int> info-artwork-selected: 0;
+    in property <int> info-artwork-primary: 0;
+    in-out property <InfoData> info-data;
+    in property <string> info-metadata-status;
+    in property <bool> info-metadata-error: false;
+    in property <image> info-artwork;
+    in property <bool> info-has-artwork;
+    in property <bool> info-has-previous;
+    in property <bool> info-has-next;
+    out property <bool> can-get-info: !root.disc-open && root.selected-row >= 0 && root.selected-row < root.rows.length;
+    callback open-info();
+    callback navigate-info(int);
+    callback info-closed();
+    // OK committed the pending artwork changes; `info-closed` is a dismissal.
+    callback info-accepted();
+    callback info-performer-added(string, bool);
+    callback info-performer-removed(int);
+    in-out property <bool> artwork-confirm-open: false;
+    in property <int> artwork-confirm-count;
+    callback artwork-save-decision(bool);
+    callback artwork-add();
+    callback artwork-replace();
+    callback artwork-remove();
+    callback artwork-paste();
+    in property <bool> info-artwork-busy: false;
+    callback artwork-cancel-work();
+    callback artwork-context-requested(Point);
+    callback artwork-set-primary();
+    callback status-notice(string);
+    callback open-playing-artwork(bool);
+    callback artwork-find-online();
+    changed get-info-open => {
+        if (root.get-info-open) {
+            root.open-menu = -1;
+            root.open-sub = -1;
+        } else {
+            root.artwork-confirm-open = false;
+            root.info-closed();
+            library-focus.focus();
+        }
+    }
+    // The delete confirmation. `delete-kind` is the choice inside the dialog
+    // (0 keeps the file, 1 recycles it) and is also what "Don't ask again"
+    // remembers, so the two cannot disagree.
+    in-out property <bool> delete-open: false;
+    in-out property <int> delete-kind: 0;
+    in-out property <bool> delete-remember: false;
+    in property <int> delete-count: 1;
+    // The recovery panel for an entry whose file cannot be reached.
+    in-out property <bool> missing-open: false;
+    in property <string> missing-title: "File missing";
+    in property <string> missing-detail: "";
+    in property <int> missing-count: 1;
+    in property <bool> missing-can-remove: true;
+    callback missing-locate-file();
+    callback missing-locate-folder();
+    callback missing-check-again();
+    callback missing-remove();
+    // The create-playlist prompt. The seed tracks are held by the host until
+    // the operator commits the name.
+    in-out property <bool> playlist-name-open: false;
+    in-out property <string> playlist-name-value: "";
+    in property <string> playlist-name-heading: "New Playlist";
+    in property <string> playlist-name-confirm-label: "Create";
+    in-out property <bool> playlist-name-smart: false;
+    in-out property <int> playlist-name-months: 6;
+    in property <string> playlist-name-preview: "";
+    callback playlist-name-confirmed(string);
+    callback playlist-name-cancelled();
+    callback playlist-name-months-changed(int);
+    in-out property <bool> playlist-delete-open: false;
+    in-out property <string> playlist-delete-name: "";
+    callback playlist-delete-confirmed();
+    callback playlist-delete-cancelled();
+    in-out property <bool> scrobbling-panel-open: false;
+    callback scrobbling-panel-closed();
+    in-out property <bool> lastfm-panel-open: false;
+    in property <bool> lastfm-configured: false;
+    callback lastfm-panel-closed();
+    callback open-lastfm();
+    out property <bool> can-delete: !root.disc-open && root.selected-row >= 0 && root.selected-row < root.rows.length;
+    // "ask" is the Delete key, which uses the remembered choice or opens the
+    // dialog; "library" and "recycle" are the Edit menu's explicit verbs.
+    callback delete-requested(string);
+    callback delete-confirmed();
+    changed delete-open => {
+        if (root.delete-open) {
+            root.open-menu = -1;
+            root.open-sub = -1;
+        } else {
+            library-focus.focus();
+        }
+    }
+    in property <[string]> menu-titles;
+    in property <[MenuEntry]> menu-entries;
+    // A context menu opened over the library: what it offers, and where the
+    // pointer asked for it.
+    in-out property <bool> context-open: false;
+    in-out property <bool> context-stay-open: false;
+    in-out property <length> context-submenu-x: 0px;
+    in-out property <length> context-submenu-y: 0px;
+    changed context-open => {
+        if (!root.context-open) {
+            root.open-sub = -1;
+            root.context-stay-open = false;
+        }
+    }
+    in-out property <int> context-row: -1;
+    in-out property <[MenuEntry]> context-entries;
+    in-out property <length> context-x: 0px;
+    in-out property <length> context-y: 0px;
+    callback context-chosen(string);
+    callback context-toggled(string);
+    callback row-context-clicked(int, Point);
+    callback album-context-clicked(int, Point);
+    callback group-context-clicked(int, Point);
+    callback album-card-context-clicked(int, Point);
+    // A right click on an Audio CD track, which is not a library row.
+    callback disc-context-clicked(int, Point);
+    // A click on an Audio CD column header. The CD table sorts its own rows,
+    // which are not the library's.
+    callback disc-header-clicked(int);
+    in-out property <int> disc-sort-column: -1;
+    in-out property <bool> disc-sort-ascending: true;
+    callback cover-context-clicked(Point);
+    // A right click on the player bar opens the current song's menu.
+    callback player-context-requested(Point);
+    public function open-context(row: int, at: Point, entries: [MenuEntry]) {
+        root.context-row = row;
+        root.context-x = at.x;
+        root.context-y = at.y;
+        root.context-entries = entries;
+        root.context-open = true;
+    }
+    in property <[MenuEntry]> menu-sub-entries;
+    in-out property <int> open-menu: -1;
+    in-out property <int> open-sub: -1;
+    // A menu entry was chosen.
+    callback menu-activated(string);
+    // A menu was opened, so its entries are needed.
+    callback menu-opened(int);
+    // A sub-menu was asked for.
+    callback submenu-opened(string);
+    // A preference changed from the menu bar. The identifier says which one.
+    callback preference-changed(string);
+    callback import-library();
+    callback source-changed(int);
+    callback source-double-clicked(int);
+    callback search(string);
+    in property <[bool]> selected-rows;
+    in property <int> selection-count: 0;
+    in property <int> selected-album-count: 0;
+    callback selection-requested(int, bool, bool, bool);
+    // Transport play/pause. A row activation starts that row instead, even
+    // while another track is playing or paused.
+    callback toggle-playback(int);
+    callback activate-row(int);
+    callback row-pointer(int, bool, Point);
+    callback rating-requested(int, int);
+    /// Library tracks currently available for an internal playlist drop.
+    pure callback playlist-drag-data(int) -> data-transfer;
+    pure callback playlist-can-accept(data-transfer) -> bool;
+    callback playlist-dropped(int, data-transfer);
+    in property <[int]> rating-stars;
+    callback transport(int);
+    callback volume(float);
+    callback seek(float);
+    // The menu bar. The original's menus are laid out in full, with the
+    // entries whose features do not exist yet greyed out, so the structure can
+    // be seen before the features behind it are written.
+    FocusScope {
+        width: root.width; height: root.height;
+        capture-key-pressed(event) => {
+            // The enlarged cover closes on Escape wherever the keyboard is.
+            if (root.artwork-expanded && event.text == Key.Escape) {
+                root.artwork-expanded = false;
+                return accept;
+            }
+            if (root.portrait-expanded && event.text == Key.Escape) {
+                root.portrait-expanded = false;
+                return accept;
+            }
+            if (root.artwork-expanded && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+                let count = root.artwork-lightbox-items.length;
+                if (count > 0) {
+                    let step = event.text == Key.RightArrow ? 1 : -1;
+                    root.artwork-lightbox-selected = mod(root.artwork-lightbox-selected + step + count, count);
+                }
+                return accept;
+            }
+            if (root.context-open && event.text == Key.Escape) {
+                root.context-open = false;
+                return accept;
+            }
+            if (root.preferences-open || root.get-info-open || root.album-info-open || root.identify-open || root.conversion-modal-open || root.delete-open || root.missing-open || root.playlist-name-open || root.playlist-delete-open) { return reject; }
+            // Import is a window-level shortcut so it also works while search
+            // or the menu bar has focus. Get Info moves to Ctrl+Shift+I.
+            if (event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta && event.text.to-lowercase() == "i") {
+                if (!event.repeat) { root.menu-activated("add-file"); }
+                return accept;
+            }
+            if (event.text == "\u{0012}") {
+                if (!event.repeat) { root.source-picker-open = false; root.toggle-menu-focus(); }
+                return accept;
+            }
+            if (event.modifiers.alt && !event.modifiers.control) {
+                let index = root.menu-index-for(event.text.to-lowercase());
+                if (index >= 0) {
+                    root.source-picker-open = false;
+                    library-focus.focus();
+                    if (!root.show-menu-bar) { root.menu-bar-peek = true; }
+                    root.menu-bar-focus = -1;
+                    root.open-menu = index; root.open-sub = -1;
+                    root.menu-highlight = -1; root.menu-opened(index);
+                    return accept;
+                }
+            }
+            reject
+        }
+    VerticalLayout {
+        spacing: 0px;
+        // The menu bar is gone from here: it belongs under the interface bar,
+        // which is where the original puts it.
+        Rectangle {
+            height: Tokens.toolbar-height;
+            background: @linear-gradient(180deg, Tokens.player-bar-top, Tokens.player-bar-bottom);
+            player-bar-touch := TouchArea {
+                width: parent.width;
+                height: parent.height;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                        root.player-context-requested({
+                            x: self.absolute-position.x + self.mouse-x,
+                            y: self.absolute-position.y + self.mouse-y,
+                        });
+                    }
+                }
+            }
+            HorizontalBox {
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: Tokens.spacing;
+
+                // Centre the shared transport/volume row inside the full toolbar zone.
+                Rectangle {
+                    width: root.compact-player ? 208px : 240px;
+                    HorizontalLayout {
+                        y: (parent.height - self.height) / 2;
+                        height: 30px;
+                        spacing: Tokens.spacing;
+                        alignment: start;
+                        TransportButton { glyph: "previous"; enabled: root.can-transport; clicked => { if (root.disc-open) { root.disc-transport(-1); } else { root.transport(-1); } } }
+                        TransportPill {
+                            playing: root.playing;
+                            enabled: root.can-transport;
+                            accent: root.transport-accent;
+                            ink: root.transport-accent-ink;
+                            clicked => { if (root.disc-open) { root.disc-toggle(root.disc-selected-row); } else { root.toggle-playback(root.selected-row); } }
+                        }
+                        TransportButton { glyph: "next"; enabled: root.can-transport; clicked => { if (root.disc-open) { root.disc-transport(1); } else { root.transport(1); } } }
+                        // Air between the transport and the volume. They are
+                        // different kinds of control, and at the stock spacing
+                        // the slider read as one more button in the row.
+                        Rectangle { width: root.compact-player ? 4px : 10px; }
+                        // Wider than the reference strip at the operator's
+                        // request; 20 px tall and centred in the 24 px row.
+                        Rectangle {
+                            width: root.compact-player ? 64px : 84px;
+                            height: 24px;
+                            VolumeSlider {
+                                width: parent.width;
+                                height: 20px;
+                                y: (parent.height - self.height) / 2;
+                                value <=> root.volume-value;
+                                accent: root.transport-accent;
+                                changed(v) => { root.volume(v / 100); }
+                            }
+                        }
+                    }
+                }
+
+                // The middle zone takes the space the sides leave and centres
+                // the display in it. The side zones are nearly equal, so this
+                // is also the window's centre. The width grows with the
+                // window between 260 px (it still fits at the 700 px minimum)
+                // and 560 px.
+                Rectangle {
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        y: (parent.height - 60px) / 2;
+                        height: 60px;
+                        alignment: center;
+                        spacing: 6px;
+                        // Balance the right-hand stack so the LCD stays centered.
+                        Rectangle { width: 20px; }
+                        Rectangle {
+                            width: Math.max(160px, Math.min(parent.width - 52px, root.width < 800px ? 260px : (root.width < 1600px ? root.width * 0.35 : 560px)));
+                            height: 60px;
+                            border-radius: 5px; border-width: 1px;
+                            border-color: root.has-now-playing ? #ffffff33 : Tokens.lcd-border;
+                            clip: true;
+                            background: root.has-now-playing
+                                ? #000000
+                                : @linear-gradient(180deg, Tokens.lcd-top, Tokens.lcd-bottom);
+                            Image {
+                                source: root.frost-active ? root.player-frost : root.player-lava;
+                                width: parent.width;
+                                height: parent.height;
+                                image-fit: fill;
+                                opacity: root.has-now-playing ? 1 : 0;
+                                animate opacity { duration: root.reduce-motion ? 0ms : 160ms; easing: ease-out; }
+                            }
+                            // A neutral, artwork-brightness-driven scrim protects
+                            // the text and seek strip. It is black rather than a
+                            // theme role so the field never picks up window chrome.
+                            Rectangle {
+                                width: parent.width;
+                                height: parent.height;
+                                background: @linear-gradient(90deg, #00000000 0%, #000000 24%, #000000 100%);
+                                opacity: root.has-now-playing ? root.player-lava-scrim : 0;
+                                animate opacity { duration: root.reduce-motion ? 0ms : 160ms; easing: ease-out; }
+                            }
+                            player-display-touch := TouchArea {
+                                width: parent.width;
+                                height: parent.height;
+                                pointer-event(event) => {
+                                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                        root.player-context-requested({
+                                            x: self.absolute-position.x + self.mouse-x,
+                                            y: self.absolute-position.y + self.mouse-y,
+                                        });
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                padding: 3px;
+                                spacing: 6px;
+                                // The cover spans both rows, so it uses the
+                                // full inner height; the scrubber starts
+                                // beside it and is shorter by that column.
+                                Rectangle {
+                                    visible: root.has-now-playing;
+                                    width: 54px;
+                                    height: 54px;
+                                    clip: true;
+                                    background: transparent;
+                                    Image {
+                                        x: 2px;
+                                        y: 2px;
+                                        width: 50px;
+                                        height: 50px;
+                                        source: root.artwork;
+                                        image-fit: contain;
+                                        accessible-label: "Now playing artwork";
+                                    }
+                                    TouchArea {
+                                        pointer-event(event) => {
+                                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                                root.cover-context-clicked({ x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                                            }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    visible: root.has-now-playing;
+                                    horizontal-stretch: 1;
+                                    spacing: 1px;
+                                    Rectangle {
+                                        height: 13px;
+                                        ScrollingTitle {
+                                            x: 0px;
+                                            width: parent.width - (root.player-rating-visible && !root.compact-player ? 66px : 0px)
+                                                - (root.now-explicit ? 18px : 0px);
+                                            height: parent.height;
+                                            text: root.loading ? "Loading…" : root.now-playing;
+                                            track-key: root.now-track-key;
+                                            ink: #f2f2f2; text-size: root.caption-size;
+                                            text-family: root.display-font;
+                                            text-weight: Tokens.font-weight-medium;
+                                            alignment: TextHorizontalAlignment.left;
+                                        }
+                                        if root.now-explicit: ExplicitBadge {
+                                            x: parent.width - (root.player-rating-visible && !root.compact-player ? 66px : 0px) - 16px;
+                                            y: (parent.height - 14px) / 2;
+                                            ink: #f2f2f2;
+                                        }
+                                        if root.player-rating-visible && !root.compact-player: PlayerStars {
+                                            x: parent.width - 60px;
+                                            y: 0px;
+                                            rating: root.now-rating;
+                                            requested(stars) => { root.player-rating-requested(stars); }
+                                        }
+                                    }
+                                    Text {
+                                        visible: !root.loading;
+                                        height: 13px;
+                                        text: root.now-artist;
+                                        horizontal-alignment: left;
+                                        vertical-alignment: center;
+                                        color: #f2f2f2;
+                                        overflow: elide;
+                                        font-size: root.caption-size;
+                                        font-weight: Tokens.font-weight-regular;
+                                    }
+                                    HorizontalLayout {
+                                        height: 13px;
+                                        spacing: 6px;
+                                        if !root.loading && root.now-album != "": Text {
+                                            text: root.now-album;
+                                            horizontal-stretch: 1;
+                                            horizontal-alignment: left;
+                                            color: #f2f2f2;
+                                            overflow: elide;
+                                            font-size: root.caption-size;
+                                            font-weight: Tokens.font-weight-regular;
+                                        }
+                                        if root.loading || root.now-album == "": Rectangle {
+                                            horizontal-stretch: 1;
+                                        }
+                                        if !root.loading && root.now-quality != "": Text {
+                                            // The quality label shares the metadata row
+                                            // with the fixed time column. Give it a
+                                            // bounded slot so neither can push the
+                                            // other out of the LCD.
+                                            width: root.compact-player ? 92px : 132px;
+                                            text: root.now-quality;
+                                            color: #ffffffb8;
+                                            font-size: 9px;
+                                            horizontal-alignment: TextHorizontalAlignment.right;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        FocusScope {
+                                            visible: root.now-time != "";
+                                            width: 84px;
+                                            height: 14px;
+                                            accessible-role: button;
+                                            accessible-label: root.show-remaining-time
+                                                ? "Show track duration" : "Show time remaining";
+                                            accessible-action-default => { root.show-remaining-time = !root.show-remaining-time; }
+                                            key-pressed(event) => {
+                                                if (event.text == Key.Return || event.text == " ") {
+                                                    if (!event.repeat) { root.show-remaining-time = !root.show-remaining-time; }
+                                                    return accept;
+                                                }
+                                                reject
+                                            }
+                                            Text {
+                                                text: root.show-remaining-time ? root.now-remaining-time : root.now-time;
+                                                horizontal-alignment: right;
+                                                color: #f2f2f2;
+                                                font-size: root.caption-size;
+                                                vertical-alignment: center;
+                                            }
+                                            TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.show-remaining-time = !root.show-remaining-time; }
+                                            }
+                                        }
+                                    }
+                                    Scrubber {
+                                        horizontal-stretch: 1;
+                                        height: 12px;
+                                        minimum: 0; maximum: root.duration > 0 ? root.duration : 1;
+                                        value <=> root.position;
+                                        accent: root.transport-accent;
+                                        on-artwork: root.has-now-playing;
+                                        enabled: root.duration > 0 && root.can-transport && !root.loading;
+                                        changed(v) => { root.seeking = true; }
+                                        released(v) => { root.seeking = false; root.seek(v); }
+                                        cancelled => { root.seeking = false; }
+                                    }
+                                }
+                            }
+                            // Absolute rather than a layout child: the seek row and
+                            // title column stay exactly as they are when a song is
+                            // active, and the wordmark centres on the LCD itself.
+                            IdleDisplay {
+                                visible: !root.has-now-playing;
+                                x: 3px;
+                                y: 3px;
+                                width: parent.width - 6px;
+                                height: parent.height - 6px;
+                                // The Eternal Light and Eternal Dark wordmark
+                                // takes the theme accent rather than the muted
+                                // LCD ink, so the identity reads as teal.
+                                wordmark-ink: Tokens.theme-id == "eternal-light"
+                                    || Tokens.theme-id == "eternal-dark"
+                                    ? Tokens.accent
+                                    : Tokens.lcd-wordmark;
+                            }
+                        }
+                        VerticalLayout {
+                            width: 20px; spacing: 2px;
+                            Rectangle {
+                                width: 20px; height: 16px; background: transparent;
+                                accessible-role: button; accessible-label: "Up Next (unavailable)"; accessible-enabled: false;
+                                PlayerModeIcon { x: 2px; kind: "playlist"; ink: Tokens.disabled-ink; }
+                            }
+                            Rectangle {
+                                width: 20px; height: 16px; background: transparent;
+                                accessible-role: button; accessible-label: "Shuffle";
+                                accessible-action-default => { root.toggle-shuffle(); }
+                                PlayerModeIcon { x: 2px; kind: "shuffle"; ink: root.shuffle ? Tokens.accent : Tokens.muted-ink; }
+                                TouchArea { mouse-cursor: pointer; clicked => { root.toggle-shuffle(); } }
+                            }
+                            Rectangle {
+                                width: 20px; height: 16px; background: transparent;
+                                accessible-role: button;
+                                accessible-label: root.repeat-mode == 0 ? "Repeat off" : (root.repeat-mode == 1 ? "Repeat all" : "Repeat one");
+                                accessible-action-default => { root.cycle-repeat(); }
+                                PlayerModeIcon { x: 2px; kind: "repeat"; ink: root.repeat-mode != 0 ? Tokens.accent : Tokens.muted-ink; }
+                                if root.repeat-mode == 2: Text {
+                                    x: 6px; y: 3px; width: 8px; height: 10px; text: "1";
+                                    color: Tokens.accent; font-size: 8px; horizontal-alignment: center;
+                                }
+                                TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
+                            }
+                        }
+                    }
+                }
+
+                // Search owns the top-right utility corner. The rating belongs
+                // inside the player LCD above, not in this window-level strip.
+                Rectangle {
+                    width: root.compact-player ? 132px : 200px;
+                    VerticalLayout {
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width;
+                        height: 28px;
+                        spacing: 0px;
+                        Rectangle {
+                            width: parent.width;
+                            height: 28px;
+                            border-width: 1px;
+                            border-color: Tokens.lcd-border;
+                            border-radius: 5px;
+                            background: Tokens.canvas;
+                            LineEdit {
+                                x: 1px; y: 1px;
+                                width: parent.width - 2px; height: parent.height - 2px;
+                                placeholder-text: "Search Library";
+                                edited(t) => { root.search(t); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // The menu bar sits under the interface bar, not at the very top of the
+        // window: the original lays its menus out beneath the transport strip.
+        //
+        // Its space belongs to a slot that collapses when the bar is hidden, so
+        // the interface below moves up to use it while the window keeps its
+        // size. The bar slides out of the slot as the slot closes, instead of
+        // simply disappearing in place.
+        Rectangle {
+            height: root.menu-bar-visible ? Tokens.menu-bar-height : 0px;
+            clip: true;
+            background: transparent;
+            animate height { duration: 140ms; easing: ease-in-out; }
+            menu-bar := MenuBarRow {
+                y: root.menu-bar-visible ? 0px : -Tokens.menu-bar-height;
+                animate y { duration: 140ms; easing: ease-in-out; }
+                titles: root.menu-titles;
+                font-size: root.body-size;
+                open-menu <=> root.open-menu;
+                focus-index: root.menu-bar-focus;
+                opened(index) => {
+                    root.menu-highlight = -1;
+                    root.menu-opened(index);
+                }
+            }
+        }
+        Rectangle {
+            height: Tokens.navigation-height; background: Tokens.navigation;
+            // The source list already switches between the library and any
+            // mounted disc, so the old duplicate source menu is not drawn.
+            LibraryViewBar {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                current: root.library-view;
+                chosen(index) => { root.disc-open = false; root.library-view-changed(index); }
+                library-requested => { library-focus.focus(); }
+                menu-requested => { root.toggle-menu-focus(); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 0px;
+            Rectangle {
+                width: Tokens.sidebar-width; vertical-stretch: 1; background: Tokens.sidebar;
+                VerticalLayout {
+                    vertical-stretch: 1;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+                    spacing: 0px;
+                    if root.new-popular-has-highlight || root.new-popular-rows.length > 0: NewPopularPanel {
+                        width: parent.width;
+                        has-highlight: root.new-popular-has-highlight;
+                        highlight-title: root.new-popular-title;
+                        highlight-artist: root.new-popular-artist;
+                        highlight-timer: root.new-popular-timer;
+                        highlight-cover: root.new-popular-cover;
+                        has-highlight-cover: root.new-popular-has-cover;
+                        popular-rows: root.new-popular-rows;
+                        highlight-clicked => { root.new-popular-highlight-clicked(); }
+                        popular-clicked(index) => { root.new-popular-row-clicked(index); }
+                    }
+                    ScrollView {
+                        // Keep the source list scrollable without letting it
+                        // consume the Now Playing panel below. Half the sidebar
+                        // stays usable at the normal window height; longer
+                        // library, playlist and device lists scroll together
+                        // inside this one viewport.
+                        height: 50%;
+                        vertical-stretch: 0;
+                        content-width: parent.width;
+                        content-height: source-list.preferred-height
+                            + disc-list.preferred-height;
+                        vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                        VerticalLayout {
+                            width: parent.width;
+                            source-list := SourceList {
+                                width: parent.width;
+                                height: self.preferred-height;
+                                rows: root.sources;
+                                current: root.disc-open ? -1 : root.selected-source;
+                                activated(source) => { root.selected-source = source; root.disc-open = false; root.source-changed(source); }
+                                double-clicked(source) => { root.source-double-clicked(source); }
+                                context-requested(source, at) => { root.source-context-requested(source, at); }
+                                expander-toggled => { root.playlist-expander-toggled(); }
+                                can-accept(data) => { return root.playlist-can-accept(data); }
+                                tracks-dropped(source, data) => { root.playlist-dropped(source, data); }
+                                tooltip(text, y) => { root.show-tooltip(text, y); }
+                                tooltip-hidden => { root.hide-tooltip(); }
+                            }
+                            disc-list := SourceList {
+                                width: parent.width;
+                                rows: root.disc-sources;
+                                height: self.preferred-height;
+                                current: root.disc-open ? root.selected-disc : -1;
+                                activated(source) => { root.disc-selected(source); }
+                                context-requested(source, at) => {
+                                    root.disc-source-context-requested(source, at);
+                                }
+                                tooltip(text, y) => { root.show-tooltip(text, y); }
+                                tooltip-hidden => { root.hide-tooltip(); }
+                            }
+                        }
+                    }
+                }
+                if root.has-now-playing: NowPlayingBox {
+                    y: parent.height - self.height;
+                    width: parent.width;
+                    cover: root.artwork;
+                    has-cover: root.has-artwork;
+                    expanded => {
+                        root.artwork-lightbox-selected = 0;
+                        root.artwork-lightbox-requested();
+                        root.artwork-expanded = true;
+                    }
+                    context-requested(at) => { root.cover-context-clicked(at); }
+                }
+            }
+            Rectangle { width: 1px; background: Tokens.divider; }
+            Rectangle {
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+                clip: true;
+                background: Tokens.canvas;
+                if (root.library-view == 1 || root.library-view == 2 || (root.library-view == 4 && root.playlist-hero-visible)) && !root.cover-flow && !root.disc-open: Image {
+                    source: root.library-lava;
+                    width: parent.width;
+                    height: parent.height;
+                    image-fit: fill;
+                    // The playlist field is derived from four averaged cover
+                    // palettes, so it needs a little more presence than the
+                    // single-cover album and artist fields. This is a
+                    // playlist-only presentation value; extraction is shared.
+                    opacity: root.library-view == 4 ? 0.50 : 0.42;
+                }
+                VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    horizontal-stretch: 1;
+                    spacing: 0px;
+                // Playlist detail uses PlaylistHero as its single header. The
+                // shared view header stays for every other view and for the
+                // playlist collection, which has no active playlist hero.
+                if (root.library-view == 1 || root.library-view == 2 || root.library-view == 3
+                    || (root.library-view == 4 && !root.playlist-hero-visible)) && !root.disc-open: Rectangle {
+                    height: root.library-view == 1 ? 56px : Tokens.view-header-height;
+                    background: transparent;
+                    clip: true;
+                    HorizontalLayout {
+                        padding: Tokens.padding;
+                        spacing: 6px;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: root.view-title; font-size: root.title-size; font-family: root.display-font; font-weight: Tokens.font-weight-medium; color: Tokens.ink; }
+                            Text {
+                                text: root.library-view == 1 && root.selected-album-count > 0
+                                    ? root.selected-album-count + (root.selected-album-count == 1 ? " album selected · " : " albums selected · ") + root.summary
+                                    : (root.selection-count > 1 ? root.selection-count + " selected · " + root.summary : root.summary);
+                                color: Tokens.muted-ink;
+                            }
+                        }
+                        // The original puts a play control and a shuffle toggle
+                        // beside the view title, and its View and Edit actions at
+                        // the far right.
+                        VerticalLayout {
+                            alignment: center;
+                            width: 28px;
+                            TransportButton {
+                                glyph: "play";
+                                enabled: root.can-play;
+                                clicked => { root.play-view(); }
+                            }
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+                        if root.library-view == 1: Rectangle {
+                            width: root.album-filter-count > 0 ? 96px : 76px;
+                            height: 28px;
+                            border-radius: 7px;
+                            background: filter-touch.has-hover ? Tokens.sidebar-selection : transparent;
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: root.album-filter-count > 0
+                                    ? "Filter (" + root.album-filter-count + ")" : "Filter";
+                                color: root.album-filter-count > 0 ? Tokens.accent : Tokens.muted-ink;
+                                font-size: root.body-size;
+                                font-weight: root.album-filter-count > 0
+                                    ? Tokens.font-weight-medium : Tokens.font-weight-regular;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            filter-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.album-filter-requested({
+                                        x: self.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y + self.mouse-y,
+                                    });
+                                }
+                            }
+                        }
+                        if root.library-view == 1: Rectangle {
+                            width: 176px;
+                            height: 28px;
+                            border-radius: 7px;
+                            background: sort-touch.has-hover ? Tokens.sidebar-selection : transparent;
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Sort: " + root.album-sort-label + (root.album-sort-ascending ? " \u{2191}" : " \u{2193}");
+                                color: Tokens.ink;
+                                font-size: root.body-size;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            sort-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.album-sort-requested({
+                                        x: self.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y + self.mouse-y,
+                                    });
+                                }
+                            }
+                        }
+                        if root.library-view == 2: CheckBox {
+                            text: "All credits";
+                            checked: root.artist-all-credits;
+                            toggled => { root.artist-all-credits-changed(self.checked); }
+                        }
+                        if root.library-view != 1 && root.library-view != 2: Text { text: "View"; color: Tokens.muted-ink; vertical-alignment: center; }
+                        if root.library-view != 1 && root.library-view != 2: Text { text: "Edit"; color: Tokens.muted-ink; vertical-alignment: center; }
+                    }
+                }
+                if root.library-view == 4 && root.playlist-hero-visible && !root.disc-open: PlaylistHero {
+                    visible-hero: root.playlist-hero-visible;
+                    stacked: root.playlist-hero-stacked;
+                    title: root.playlist-hero-title;
+                    meta: root.playlist-hero-meta;
+                    cover-0: root.playlist-cover-0;
+                    cover-1: root.playlist-cover-1;
+                    cover-2: root.playlist-cover-2;
+                    cover-3: root.playlist-cover-3;
+                    previous-cover-0: root.playlist-previous-cover-0;
+                    previous-cover-1: root.playlist-previous-cover-1;
+                    previous-cover-2: root.playlist-previous-cover-2;
+                    previous-cover-3: root.playlist-previous-cover-3;
+                    has-cover-0: root.playlist-cover-0-visible;
+                    has-cover-1: root.playlist-cover-1-visible;
+                    has-cover-2: root.playlist-cover-2-visible;
+                    has-cover-3: root.playlist-cover-3-visible;
+                    has-previous-cover-0: root.playlist-previous-cover-0-visible;
+                    has-previous-cover-1: root.playlist-previous-cover-1-visible;
+                    has-previous-cover-2: root.playlist-previous-cover-2-visible;
+                    has-previous-cover-3: root.playlist-previous-cover-3-visible;
+                    alternate: root.playlist-alternate;
+                    reduce-motion: root.reduce-motion;
+                    play => { root.play-view(); }
+                    shuffle => {
+                        if (!root.shuffle) { root.toggle-shuffle(); }
+                        root.play-view();
+                    }
+                }
+                if root.library-view == 0 && root.column-browser && !root.disc-open && !root.cover-flow: ColumnBrowser {
+                    horizontal-stretch: 1;
+                    height: 176px;
+                    genres: root.browser-genres;
+                    artists: root.browser-artists;
+                    albums: root.browser-albums;
+                    composers: root.browser-composers;
+                    groupings: root.browser-groupings;
+                    genre-selected <=> root.browser-genre-selected;
+                    artist-selected <=> root.browser-artist-selected;
+                    album-selected <=> root.browser-album-selected;
+                    composer-selected <=> root.browser-composer-selected;
+                    grouping-selected <=> root.browser-grouping-selected;
+                    show-genres: root.browser-show-genres;
+                    show-artists: root.browser-show-artists;
+                    show-albums: root.browser-show-albums;
+                    show-composers: root.browser-show-composers;
+                    show-groupings: root.browser-show-groupings;
+                    lead-artists-only <=> root.browser-lead-artists-only;
+                    lead-artists-only-changed(value) => { root.browser-lead-artists-only-changed(value); }
+                    chosen(column, index) => { root.browser-selected(column, index); }
+                }
+                library-focus := FocusScope {
+                    enabled: !root.preferences-open && !root.get-info-open && !root.album-info-open && !root.conversion-modal-open && !root.delete-open && !root.missing-open && !root.playlist-name-open && !root.playlist-delete-open;
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    forward-focus: track-table;
+                    key-pressed(event) => {
+                        if (root.disc-open) {
+                            if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta && !event.modifiers.shift) {
+                                if (event.text == Key.Return && root.disc-selected-row >= 0 && root.disc-can-play) {
+                                    if (!event.repeat) { root.disc-activate(root.disc-selected-row); }
+                                    return accept;
+                                }
+                                if (event.text == " " && root.can-transport) {
+                                    if (!event.repeat) { root.disc-toggle(root.disc-selected-row); }
+                                    return accept;
+                                }
+                            }
+                            return reject;
+                        }
+                        // The cover strip can lose keyboard focus when the menu
+                        // closes. Keep its navigation working from the parent
+                        // focus scope as well; the component handles the same
+                        // keys when it owns focus.
+                        if (event.modifiers.control && event.modifiers.shift && event.text.to-lowercase() == "b") {
+                            if (!event.repeat) { root.toggle-column-browser(); }
+                            return accept;
+                        }
+                        if (root.library-view == 1 && !root.cover-flow && root.menu-bar-focus < 0) {
+                            if (album-grid.navigate(event) == accept) { return accept; }
+                        }
+                        if ((root.library-view == 2 || root.library-view == 3)
+                            && !root.cover-flow && root.menu-bar-focus < 0) {
+                            if (group-browser.navigate(event) == accept) { return accept; }
+                        }
+                        if (root.cover-flow && root.menu-bar-focus < 0) {
+                            if (event.text == Key.LeftArrow) {
+                                root.cover-flow-selected(root.cover-flow-current - 1);
+                                return accept;
+                            }
+                            if (event.text == Key.RightArrow) {
+                                root.cover-flow-selected(root.cover-flow-current + 1);
+                                return accept;
+                            }
+                            if (event.text == Key.Home) {
+                                root.cover-flow-selected(0);
+                                return accept;
+                            }
+                            if (event.text == Key.End) {
+                                root.cover-flow-selected(root.cover-flow-items.length - 1);
+                                return accept;
+                            }
+                            if (event.text == Key.Return) {
+                                root.cover-flow-activated(root.cover-flow-current);
+                                return accept;
+                            }
+                            if (event.text == Key.Escape) {
+                                root.cover-flow-exit();
+                                return accept;
+                            }
+                        }
+                        if (event.modifiers.control && !event.modifiers.alt && event.modifiers.shift && !event.modifiers.meta && event.text.to-lowercase() == "i") {
+                            if (!event.repeat && root.can-get-info) { root.open-info(); }
+                            return accept;
+                        }
+                        // While the bar owns the keyboard, it behaves like a
+                        // focusable menu strip: Left/Right move, Enter opens,
+                        // Escape and Alt hand the keyboard back to the library.
+                        if (root.menu-bar-focus >= 0) {
+                            if (event.text == "\u{0012}") {
+                                if (!event.repeat) { root.toggle-menu-focus(); }
+                                return accept;
+                            }
+                            let count = root.menu-titles.length;
+                            if (count > 0 && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+                                let step = event.text == Key.RightArrow ? 1 : -1;
+                                root.menu-bar-focus = mod(root.menu-bar-focus + step + count, count);
+                                return accept;
+                            }
+                            if (event.text == Key.Return) {
+                                root.open-menu = root.menu-bar-focus;
+                                root.menu-highlight = 0;
+                                root.menu-opened(root.menu-bar-focus);
+                                return accept;
+                            }
+                            if (event.text == Key.Escape) {
+                                root.menu-bar-focus = -1;
+                                return accept;
+                            }
+                        }
+                        // Alt plus a menu's first letter opens that menu, the
+                        // way the original's accelerator keys do. The letters are
+                        // declared beside the titles so the two cannot drift. If
+                        // the preference hides the bar, the accelerator brings
+                        // it back for the visit.
+                        if ((event.modifiers.alt || root.menu-bar-focus >= 0) && event.text != "\u{0012}") {
+                            let index = root.menu-index-for(event.text.to-lowercase());
+                            if (index >= 0) {
+                                if (!root.show-menu-bar) {
+                                    root.menu-bar-peek = true;
+                                }
+                                root.menu-bar-focus = -1;
+                                root.open-menu = index;
+                                root.open-sub = -1;
+                                root.menu-highlight = -1;
+                                root.menu-opened(index);
+                                return accept;
+                            }
+                        }
+                        // A tap of Alt: with the preference on it moves the
+                        // keyboard onto the bar and back, without changing what
+                        // is visible. With the preference off it shows or hides
+                        // the bar, because that is the only way back to it.
+                        // Slint reports the key as U+0012; repeats are ignored so
+                        // holding it cannot flicker.
+                        if (event.text == "\u{0012}") {
+                            if (!event.repeat) {
+                                root.toggle-menu-focus();
+                            }
+                            return accept;
+                        }
+                        if (event.modifiers.control && event.text.to-lowercase() == "c") {
+                            root.menu-activated("copy"); return accept;
+                        }
+                        if (event.modifiers.control && event.text.to-lowercase() == "a") {
+                            root.selection-requested(-2, false, false, false); return accept;
+                        }
+                        if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta && !event.modifiers.shift) {
+                            if (event.text == Key.Return && root.selected-row >= 0) {
+                                if (!event.repeat && root.can-play) { root.activate-row(root.selected-row); }
+                                return accept;
+                            }
+                            // Delete asks; the Edit menu's verbs say which
+                            // outcome they want and are carried out as named.
+                            if (event.text == Key.Delete) {
+                                if (!event.repeat && root.can-delete) { root.delete-requested("ask"); }
+                                return accept;
+                            }
+                            if (event.text == " ") {
+                                if (!event.repeat && root.can-transport) { root.toggle-playback(root.selected-row); }
+                                return accept;
+                            }
+                        }
+                        reject
+                    }
+                // Eternal's own table: the reference row and header heights,
+                // the reference column widths, and a play status column. The
+                // stock table's 34 px minimum row and its sort-indicator space
+                // are what made the rows twice as tall as the original's and
+                // elided short headers (KI-028, KI-029).
+                track-table := TrackTable {
+                    visible: !root.disc-open && !root.cover-flow
+                        && !((root.library-view >= 1 && root.library-view <= 3)
+                            && !root.cover-flow);
+                    width: parent.width;
+                    height: parent.height;
+                    rows: root.rows;
+                    selected-rows: root.selected-rows;
+                    selection-requested(row, control, shift, context) => { root.selection-requested(row, control, shift, context); }
+                    current-row <=> root.selected-row;
+                    row-selected(row) => { track-table.focus(); }
+                    playing-row: root.playing-row;
+                    sort-column: root.sort-column;
+                    sort-ascending: root.sort-ascending;
+                    column-widths <=> root.column-widths;
+                    visible-columns: root.visible-columns;
+                    show-header: root.show-column-headers;
+                    playlist-mode: root.library-view == 4 && root.playlist-hero-visible;
+                    row-artworks: root.row-artworks;
+                    row-explicit: root.row-explicit;
+                    row-height: root.library-view == 4 && root.playlist-hero-visible
+                        ? 48px : Tokens.row-height;
+                    column-resized(column, width) => {
+                        root.column-resized(column, width);
+                    }
+                    column-reordered(column, insert) => {
+                        root.column-reordered(column, insert);
+                    }
+                    row-pointer(row, eligible, position) => {
+                        root.row-pointer(row, eligible, position);
+                    }
+                    rating-stars: root.rating-stars;
+                    rating-requested(row, stars) => { root.rating-requested(row, stars); }
+                    header-clicked(column) => {
+                        root.header-clicked(column);
+                    }
+                    header-context-clicked(column, at) => {
+                        root.header-context-clicked(column, at);
+                    }
+                    row-context-clicked(row, at) => {
+                        root.row-context-clicked(row, at);
+                    }
+                    drag-enabled: !root.disc-open;
+                    drag-data(row) => { return root.playlist-drag-data(row); }
+                }
+                album-grid := AlbumGrid {
+                    visible: root.library-view == 1 && !root.cover-flow && !root.disc-open;
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    min-width: 0px;
+                    max-width: 100000px;
+                    preferred-width: 0px;
+                    min-height: 0px;
+                    max-height: 100000px;
+                    preferred-height: 0px;
+                    items: root.album-grid-items;
+                    total-items: root.album-grid-total-items;
+                    window-start: root.album-grid-window-start;
+                    selected-has-cover: root.album-grid-selected-has-cover;
+                    selected-cover: root.album-grid-selected-cover;
+                    selected-has-accent: root.album-grid-selected-has-accent;
+                    selected-cover-accent: root.album-grid-selected-cover-accent;
+                    selected-track-count: root.album-grid-selected-track-count;
+                    window-requested(start, end) => { root.album-grid-window-requested(start, end); }
+                    tracks: root.album-grid-tracks;
+                    tracks-height: root.album-grid-tracks-height;
+                    selected-rows: root.selected-rows;
+                    selection-count: root.selection-count;
+                    current <=> root.album-grid-current;
+                    expanded <=> root.album-grid-expanded;
+                    scroll-y <=> root.album-grid-scroll-y;
+                    album-title: root.album-grid-title;
+                    album-artist: root.album-grid-artist;
+                    selected(index) => { root.album-grid-selected(index); }
+                    album-selected(index, control, shift) => { root.album-grid-album-selected(index, control, shift); }
+                    activated(index) => { root.album-grid-activated(index); }
+                    track-activated(index) => { root.album-grid-track-activated(index); }
+                    track-selected(row, control, shift) => {
+                        root.selected-row = row;
+                        root.selection-requested(row, control, shift, false);
+                    }
+                    album-context(index, at) => { root.album-card-context-clicked(index, at); }
+                    song-context(row, at) => { root.row-context-clicked(row, at); }
+                    rating-requested(row, stars) => { root.rating-requested(row, stars); }
+                    clear-selection => { root.selection-requested(-3, false, false, false); }
+                    select-all-tracks => { root.selection-requested(-2, false, false, false); }
+                }
+                group-browser := GroupBrowser {
+                    visible: (root.library-view == 2 || root.library-view == 3)
+                        && !root.cover-flow && !root.disc-open;
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    min-width: 0px;
+                    max-width: 100000px;
+                    preferred-width: 0px;
+                    min-height: 0px;
+                    max-height: 100000px;
+                    preferred-height: 0px;
+                    groups: root.group-browser-groups;
+                    tracks: root.group-browser-tracks;
+                    top-tracks: root.group-browser-top-tracks;
+                    album-tracks: root.group-browser-album-tracks;
+                    collaboration-tracks: root.group-browser-collaboration-tracks;
+                    has-collaborations: root.group-browser-has-collaborations;
+                    appears-tracks: root.group-browser-appears-tracks;
+                    has-appears-on: root.group-browser-has-appears-on;
+                    album-title: root.group-browser-album-title;
+                    album-subtitle: root.group-browser-album-subtitle;
+                    albums: root.group-browser-albums;
+                    album-filter-count: root.group-browser-album-filter-count;
+                    album-sort-label: root.group-browser-album-sort-label;
+                    album-sort-ascending: root.group-browser-album-sort-ascending;
+                    album-filter-requested(at) => { root.group-browser-album-filter-requested(at); }
+                    album-sort-requested(at) => { root.group-browser-album-sort-requested(at); }
+                    current <=> root.group-browser-current;
+                    group-title: root.group-browser-title;
+                    group-subtitle: root.group-browser-subtitle;
+                    profile-visible: root.group-browser-profile-visible;
+                    group-portrait: root.group-browser-portrait;
+                    has-portrait: root.group-browser-has-portrait;
+                    group-tags: root.group-browser-tags;
+                    group-profile: root.group-browser-profile;
+                    artist-query <=> root.group-browser-artist-query;
+                    artist-query-changed(value) => { root.group-browser-artist-query-changed(value); }
+                    selected(index) => { root.group-browser-selected(index); }
+                    activated(index) => { root.group-browser-activated(index); }
+                    track-activated(index) => { root.group-browser-track-activated(index); }
+                    top-track-activated(index) => { root.group-browser-top-track-activated(index); }
+                    album-track-activated(index) => { root.group-browser-album-track-activated(index); }
+                    collaboration-track-activated(index) => { root.group-browser-collaboration-track-activated(index); }
+                    appears-track-activated(index) => { root.group-browser-appears-track-activated(index); }
+                    play-artist => { root.group-browser-play-artist(); }
+                    shuffle-artist => { root.group-browser-shuffle-artist(); }
+                    album-opened(row) => { root.group-browser-album-opened(row); }
+                    portrait-activated => { root.portrait-expanded = true; }
+                    group-context(index, at) => { root.group-context-clicked(index, at); }
+                    album-context(row, at) => { root.album-context-clicked(row, at); }
+                    song-context(row, at) => { root.row-context-clicked(row, at); }
+                    album-track-context(row, at) => { root.row-context-clicked(row, at); }
+                    collaboration-track-context(row, at) => { root.row-context-clicked(row, at); }
+                    appears-track-context(row, at) => { root.row-context-clicked(row, at); }
+                }
+                cover-flow := CoverFlow {
+                    visible: root.cover-flow && !root.disc-open;
+                    width: parent.width;
+                    height: parent.height;
+                    items: root.cover-flow-items;
+                    tracks: root.cover-flow-tracks;
+                    current <=> root.cover-flow-current;
+                    album-title: root.cover-flow-title;
+                    album-artist: root.cover-flow-artist;
+                    selected(index) => { root.cover-flow-selected(index); }
+                    activated(index) => { root.cover-flow-activated(index); }
+                    track-activated(index) => { root.cover-flow-track-activated(index); }
+                    context-requested(index, at) => { root.album-card-context-clicked(index, at); }
+                    exit-requested => { root.cover-flow-exit(); }
+                }
+                if root.playlist-library-visible && !root.disc-open: PlaylistLibrary {
+                    width: parent.width;
+                    height: parent.height;
+                    items: root.playlist-library-items;
+                    current <=> root.playlist-library-current;
+                    opened(index) => { root.playlist-opened(index); }
+                    context-requested(index, at) => { root.playlist-library-context(index, at); }
+                }
+                if root.disc-open: Rectangle {
+                    width: parent.width; height: parent.height;
+                    background: Tokens.canvas;
+                    VerticalLayout {
+                        spacing: 0px;
+                        Rectangle {
+                            height: Tokens.view-header-height;
+                            HorizontalLayout {
+                                padding: 10px; spacing: 8px;
+                                VerticalLayout {
+                                    alignment: center; spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Text { text: root.disc-title; color: Tokens.ink; font-size: root.title-size; font-weight: Tokens.font-weight-medium; }
+                                        TransportButton { glyph: root.playing ? "pause" : "play"; enabled: root.disc-can-play; clicked => { root.disc-toggle(root.disc-selected-row); } }
+                                    }
+                                    Text { text: root.disc-summary; color: Tokens.muted-ink; }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                Button { text: "Import CD"; visible: !(root.conversion-open && root.conversion-source == 1); enabled: !root.conversion-busy; clicked => { root.conversion-source = 1; root.conversion-open = true; root.conversion-scan-cd(); } }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 0px;
+                            vertical-stretch: 1;
+                            TrackTable { cd-mode: true; rows: root.disc-rows;
+                                width: parent.width - (root.conversion-open && root.conversion-source == 1 ? 320px : 0px);
+                                vertical-stretch: 1;
+                                current-row <=> root.disc-selected-row;
+                                playing-row: root.disc-playing-row;
+                                row-status: root.disc-row-status;
+                                status-visible: root.disc-import-status-visible;
+                                row-pointer(row, eligible, position) => { root.disc-row-pointer(row, eligible, position); }
+                                sort-column: root.disc-sort-column;
+                                sort-ascending: root.disc-sort-ascending;
+                                header-clicked(column) => { root.disc-header-clicked(column); }
+                                row-context-clicked(row, at) => { root.disc-context-clicked(row, at); }
+                            }
+                            if root.conversion-open && root.conversion-source == 1: CdImportControls {
+                                width: 320px;
+                                vertical-stretch: 1;
+                                busy: root.conversion-busy;
+                                available: root.selected-disc >= 0;
+                                named: root.disc-named;
+                                status: root.conversion-status;
+                                scan-status: root.conversion-cd-status;
+                                progress: root.conversion-progress;
+                                progress-label: root.conversion-progress-label;
+                                encoder <=> root.conversion-encoder;
+                                bit-rate <=> root.conversion-bit-rate;
+                                sample-rate <=> root.conversion-sample-rate;
+                                channels <=> root.conversion-channels;
+                                destination <=> root.conversion-destination;
+                                add-to-library <=> root.conversion-add;
+                                bit-rates: root.conversion-bit-rates;
+                                sample-rates: root.conversion-sample-rates;
+                                show-bit-rate: root.conversion-bit-rate-visible;
+                                show-sample-rate: root.conversion-sample-rate-visible;
+                                refresh => { root.conversion-scan-cd(); }
+                                browse => { root.conversion-browse(); }
+                                start => { root.conversion-start(); }
+                                stop => { root.conversion-stop(); }
+                                encoder-changed(index) => { root.conversion-encoder-changed(index); }
+                                closed => { root.conversion-open = false; root.conversion-closed(); }
+                            }
+                        }
+                    }
+                }
+                }
+            }
+            }
+        }
+        Rectangle {
+            height: Tokens.status-height; background: Tokens.status;
+            // A message can be longer than the window is wide - an import error
+            // carries a path - so it wraps instead of being elided to an
+            // unfollowable stub. The bar shows two lines at most and clips the
+            // rest; the full text stays in the message itself.
+            Text {
+                x: 10px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: root.playback-error != "" ? root.playback-error : root.message;
+                color: Tokens.status-ink;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                overflow: clip;
+            }
+        }
+    }
+    Rectangle {
+        x: root.width - self.width - Tokens.padding;
+        y: Tokens.toolbar-height + (root.menu-bar-visible ? Tokens.menu-bar-height : 0px) + (Tokens.navigation-height - self.height) / 2;
+        width: 112px;
+        height: 22px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: Tokens.divider;
+        background: Tokens.canvas;
+        HorizontalLayout {
+            padding-left: 9px;
+            padding-right: 9px;
+            spacing: 7px;
+            alignment: center;
+            Text {
+                text: "Connect";
+                color: Tokens.ink;
+                font-size: root.caption-size;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+            // Fill the row's height, then centre the decorative status dot
+            // inside it. A fixed-height dot directly in the row sat at its top.
+            Rectangle {
+                width: 8px;
+                vertical-stretch: 1;
+                background: transparent;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 8px; height: 8px; border-radius: 4px;
+                    background: root.sync-busy ? #ffb74d : (root.sync-running ? #4caf50 : #e57373);
+                }
+            }
+        }
+        accessible-role: button;
+        accessible-label: "Connect status";
+        accessible-action-default => { root.sync-open = !root.sync-open; }
+        TouchArea { clicked => { root.sync-open = !root.sync-open; } }
+    }
+    if root.sync-open: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: transparent;
+        TouchArea { clicked => { root.sync-open = false; } }
+        Rectangle {
+            x: root.width - self.width - Tokens.padding;
+            y: Tokens.toolbar-height + (root.menu-bar-visible ? Tokens.menu-bar-height : 0px) + Tokens.navigation-height + 6px;
+            width: Math.min(380px, root.width - 16px);
+            height: Math.min(Math.min(664px, 518px + (root.sync-running ? 74px : 0px) + (root.sync-tls-fingerprint != "" ? 52px : 0px) + (root.sync-code != "" ? 20px : 0px) + root.sync-playback.length * 38px + root.sync-devices.length * 52px + (root.sync-confirm != "" ? 88px : 0px) + (root.sync-name-message != "" ? 40px : 0px) + (root.sync-diagnostics-message != "" ? 24px : 0px)), root.height - self.y - 12px);
+            background: Tokens.canvas;
+            border-width: 1px;
+            border-color: Tokens.divider;
+            border-radius: 6px;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                HorizontalLayout {
+                    height: 28px;
+                    Text { text: "Connect"; font-size: 15px; font-weight: Tokens.font-weight-bold; color: Tokens.ink; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    SyncButton { label: "Close"; width: 56px; clicked => { root.sync-open = false; } }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    content-width: Math.max(0px, self.width - 14px);
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 10px;
+                        Text { text: "Library name"; color: Tokens.ink; font-weight: Tokens.font-weight-medium; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            LineEdit { text <=> root.sync-name; accessible-label: "Library name"; horizontal-stretch: 1; accepted => { root.sync-name-save(root.sync-name); } }
+                            SyncButton { label: "Save"; width: 54px; clicked => { root.sync-name-save(root.sync-name); } }
+                        }
+                        if root.sync-name-message != "": Text { text: root.sync-name-message; color: Tokens.muted-ink; font-size: 12px; wrap: word-wrap; }
+                        CheckBox { text: "Start sharing when Eternal opens"; checked: root.sync-auto-start; toggled => { root.sync-auto-start-changed(self.checked); } }
+                        if root.sync-login-supported: CheckBox { text: "Start Eternal when I sign in"; checked: root.sync-login-start; toggled => { root.sync-login-start-changed(self.checked); } }
+                        CheckBox { text: "Allow devices on this local network"; checked: root.sync-lan-enabled; toggled => { root.sync-lan-changed(self.checked); } }
+                        Text { text: "LAN and Tailscale connections use encrypted HTTPS. Pairing pins this desktop's certificate."; color: Tokens.muted-ink; font-size: 12px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "Local network"; color: Tokens.muted-ink; font-size: 12px; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: root.sync-lan-status; color: root.sync-lan-active ? Tokens.ink : Tokens.muted-ink; font-size: 12px; vertical-alignment: center; }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "Tailscale"; color: Tokens.muted-ink; font-size: 12px; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: root.sync-tailscale-status; color: Tokens.muted-ink; font-size: 12px; vertical-alignment: center; }
+                        }
+                        Rectangle { height: 1px; background: Tokens.divider; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "Scrobbling"; color: Tokens.ink; font-size: 12px; font-weight: Tokens.font-weight-medium; vertical-alignment: center; }
+                            Text { text: "Local history on"; color: Tokens.muted-ink; font-size: 11px; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            SyncButton { label: "Manage"; width: 72px; clicked => { root.scrobbling-panel-open = true; } }
+                        }
+                        Text { text: "Local listening history stays private on this PC. External delivery is not connected; external provider setup stays hidden until credentials are configured."; color: Tokens.muted-ink; font-size: 11px; wrap: word-wrap; }
+                        if root.sync-playback.length > 0: VerticalLayout {
+                            spacing: 4px;
+                            Text { text: "Playing now"; color: Tokens.ink; font-size: 12px; font-weight: Tokens.font-weight-medium; }
+                            for item in root.sync-playback: VerticalLayout {
+                                spacing: 1px;
+                                height: 34px;
+                                Text { text: item.device + " \u{00b7} " + item.state; color: Tokens.muted-ink; font-size: 10px; overflow: elide; }
+                                Text { text: item.title; color: Tokens.ink; font-size: 12px; overflow: elide; }
+                                Text { text: item.artist; color: Tokens.muted-ink; font-size: 11px; overflow: elide; }
+                            }
+                        }
+                        if root.sync-running && root.sync-playback.length == 0: Text { text: "No paired device is playing right now."; color: Tokens.muted-ink; font-size: 11px; }
+                        Rectangle { height: 1px; background: Tokens.divider; }
+                        HorizontalLayout {
+                            spacing: 7px;
+                            Rectangle { width: 8px; height: 8px; border-radius: 4px; vertical-stretch: 0; background: root.sync-busy ? #ffb74d : (root.sync-running ? #4caf50 : #e57373); }
+                            Text { text: root.sync-message; color: root.sync-error ? Tokens.caution-ink : Tokens.secondary-ink; wrap: word-wrap; }
+                        }
+                        if root.sync-address != "": VerticalLayout {
+                            Text { text: "LAN"; color: Tokens.muted-ink; font-size: 11px; }
+                            Text { text: root.sync-address; color: Tokens.ink; font-size: 12px; wrap: word-wrap; }
+                        }
+                        if root.sync-tailscale-address != "": VerticalLayout {
+                            Text { text: "Tailscale"; color: Tokens.muted-ink; font-size: 11px; }
+                            Text { text: root.sync-tailscale-address; color: Tokens.ink; font-size: 12px; wrap: word-wrap; }
+                        }
+                        if root.sync-code != "": VerticalLayout {
+                            HorizontalLayout {
+                                Text { text: "Pair a new device"; color: Tokens.muted-ink; vertical-alignment: center; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.sync-code; color: Tokens.ink; font-size: 20px; font-weight: Tokens.font-weight-bold; letter-spacing: 3px; }
+                            }
+                            Text { text: root.sync-code-expiry; color: Tokens.muted-ink; font-size: 11px; }
+                            if root.sync-pair-lockout != "": Text { text: root.sync-pair-lockout; color: Tokens.caution-ink; font-size: 11px; }
+                        }
+                        if root.sync-tls-fingerprint != "": VerticalLayout {
+                            Text { text: "Certificate fingerprint"; color: Tokens.muted-ink; font-size: 11px; }
+                            Text { text: root.sync-tls-fingerprint; color: Tokens.ink; font-size: 11px; wrap: word-wrap; }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            if root.sync-running && !root.sync-busy: SyncButton { label: "Stop sharing"; width: 100px; clicked => { root.sync-stop(); } }
+                            if root.sync-running && !root.sync-busy: SyncButton { label: "Refresh"; width: 90px; clicked => { root.sync-refresh(); } }
+                            if !root.sync-running && !root.sync-busy: SyncButton { label: "Start sharing"; width: 110px; clicked => { root.sync-start(); } }
+                            if root.sync-running && !root.sync-busy: SyncButton { label: "Export diagnostics"; width: 130px; clicked => { root.sync-diagnostics-export(); } }
+                            if root.sync-busy: Text { text: "Please wait…"; color: Tokens.muted-ink; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        if root.sync-diagnostics-message != "": Text { text: root.sync-diagnostics-message; color: Tokens.muted-ink; font-size: 11px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Tokens.divider; }
+                        Text { text: "Paired devices (" + root.sync-devices.length + ")"; color: Tokens.ink; font-weight: Tokens.font-weight-medium; }
+                        Text { text: "Saved access, grouped by device name. Offline devices remain here."; color: Tokens.muted-ink; font-size: 12px; wrap: word-wrap; }
+                        if root.sync-devices.length == 0: Text { text: "No devices paired yet."; color: Tokens.muted-ink; }
+                        for device in root.sync-devices: HorizontalLayout {
+                            spacing: 8px;
+                            height: 44px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                spacing: 2px;
+                                Text { text: device.name; color: Tokens.ink; overflow: elide; }
+                                if device.downloads > 0 || device.subscriptions > 0: Text {
+                                    text: device.downloads + " downloaded, " + device.subscriptions + " auto-download"
+                                        + (device.pairings > 1 ? ", " + device.pairings + " pairings" : "");
+                                    color: Tokens.muted-ink;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                                if device.downloads == 0 && device.subscriptions == 0 && device.pairings > 1: Text {
+                                    text: device.pairings + " pairings";
+                                    color: Tokens.muted-ink;
+                                    font-size: 11px;
+                                }
+                            }
+                            SyncButton { label: "Remove"; width: 70px; caution: true; clicked => { root.sync-confirm = device.id; root.sync-confirm-name = device.name; } }
+                        }
+                        if root.sync-confirm != "": Rectangle {
+                            min-height: 78px;
+                            background: Tokens.caution-background;
+                            border-width: 1px;
+                            border-color: Tokens.caution-border;
+                            border-radius: 4px;
+                            VerticalLayout {
+                                padding: 8px;
+                                spacing: 6px;
+                                Text { text: "Remove all saved access for " + root.sync-confirm-name + "? It will need to pair again."; wrap: word-wrap; color: Tokens.caution-ink; font-size: 12px; }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    SyncButton { label: "Cancel"; clicked => { root.sync-confirm = ""; root.sync-confirm-name = ""; } }
+                                    SyncButton { label: "Remove access"; width: 110px; caution: true; clicked => { root.sync-revoke(root.sync-confirm); root.sync-confirm = ""; root.sync-confirm-name = ""; } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+            }
+        }
+    }
+
+    Timer {
+        interval: 1s;
+        running: root.sync-open && root.sync-running;
+        triggered => { root.sync-devices-refresh(); }
+    }
+    // A context menu: the same panel the menu bar uses, placed where the
+    // pointer asked and dismissed by a click anywhere else or by Escape.
+    // A source-list name that does not fit, shown in full beside the row that
+    // holds it. Drawn here rather than inside the row because a row cannot paint
+    // outside the sidebar without the table covering the last part of the text.
+    if root.tooltip-text != "": Rectangle {
+        x: Tokens.sidebar-width + 4px;
+        y: Math.min(root.tooltip-y, root.height - 26px);
+        width: tip-text.preferred-width + 16px;
+        height: 22px;
+        background: Tokens.tooltip-background;
+        border-width: 1px;
+        border-color: Tokens.tooltip-border;
+        border-radius: 3px;
+        tip-text := Text {
+            x: 8px;
+            y: 1px;
+            text: root.tooltip-text;
+            color: Tokens.tooltip-ink;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    // The open menu is drawn over the window rather than inside the layout: it
+    // has to sit immediately under the menu bar wherever that bar is, and lie
+    // over the rest of the interface, so its place comes from the bar's own
+    // absolute position instead of being worked out from the window height.
+    if root.open-menu >= 0: Rectangle {
+        // Keep the menu bar interactive while intercepting clicks in the
+        // content below it. Covering the bar consumed the next title click.
+        x: 0;
+        y: menu-bar.absolute-position.y + menu-bar.height;
+        width: root.width;
+        height: Math.max(0px, root.height - self.y);
+        background: transparent;
+        TouchArea { clicked => { root.open-menu = -1; root.open-sub = -1; } }
+    }
+    if root.open-menu >= 0: MenuPanel {
+        highlight: root.menu-highlight;
+        x: menu-bar.absolute-position.x + menu-bar.panel-x;
+        y: menu-bar.absolute-position.y + menu-bar.height;
+        entries: root.menu-entries;
+        font-size: root.body-size;
+        activated(id) => { root.menu-activated(id); }
+        submenu-opened(id) => { root.submenu-opened(id); }
+    }
+    // The preferences dialog sits above the interface, with a dim backdrop that
+    // closes it the way clicking outside a modal does.
+    if root.scrobbling-panel-open: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: #00000055;
+        TouchArea { clicked => { root.scrobbling-panel-closed(); } }
+        ScrobblingPanel {
+            width: Math.min(460px, parent.width - 24px);
+            height: Math.min(300px, parent.height - 24px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            closed => { root.scrobbling-panel-closed(); }
+        }
+    }
+    if root.preferences-open: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: #00000044;
+        TouchArea { clicked => { root.preferences-open = false; } }
+        PreferencesPanel {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Math.min(600px, parent.width - 24px);
+            height: Math.min(700px, parent.height - 24px);
+            menu-bar-shown: root.show-menu-bar;
+            show-album-year: root.show-album-year;
+            feature-billing: root.feature-billing;
+            discord-presence: root.discord-presence;
+            font-choice: root.font-choice;
+            accent-choice: root.accent-choice;
+            theme-choice: root.theme-choice;
+            album-lava-choice: root.album-lava-choice;
+            theme-options: root.theme-options;
+            theme-selected <=> root.theme-selected;
+            theme-index-changed(index) => { root.theme-index-changed(index); }
+            font-options: root.font-options;
+            font-selected <=> root.font-selected;
+            font-index-changed(index) => { root.font-index-changed(index); }
+            preference-changed(id) => { root.preference-changed(id); }
+            open-lastfm => { root.open-lastfm(); }
+            closed => { root.preferences-open = false; }
+        }
+    }    if !root.context-open && root.open-sub >= 0: SubMenuPanel {
+        x: menu-bar.absolute-position.x + menu-bar.panel-x + 200px;
+        y: menu-bar.absolute-position.y + menu-bar.height + 24px;
+        entries: root.menu-sub-entries;
+        font-size: root.body-size;
+        activated(id) => { root.menu-activated(id); }
+    }
+    if root.identify-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        background: #00000022;
+        TouchArea { clicked => { root.identify-open = false; root.identify-closed(); } }
+        Rectangle {
+            width: Math.min(760px, parent.width - 24px);
+            height: Math.min(460px, parent.height - 24px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Tokens.canvas;
+            border-width: 1px;
+            border-color: Tokens.divider;
+            border-radius: 8px;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Text { text: root.identify-title; color: Tokens.ink; font-size: 18px; font-weight: 700; }
+                Text { text: root.identify-status; color: Tokens.muted-ink; font-size: 12px; wrap: word-wrap; }
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: Tokens.chrome;
+                    border-width: 1px;
+                    border-color: Tokens.divider;
+                    border-radius: 6px;
+                    Flickable {
+                        VerticalLayout {
+                            padding: 6px;
+                            spacing: 4px;
+                            for candidate[idx] in root.identify-candidates: Rectangle {
+                                height: 34px;
+                                border-radius: 4px;
+                                background: idx == root.identify-selected ? Tokens.sidebar-selection : transparent;
+                                TouchArea {
+                                    clicked => { root.identify-select(idx); }
+                                }
+                                Text {
+                                    x: 8px;
+                                    y: 8px;
+                                    width: parent.width - 16px;
+                                    text: candidate;
+                                    color: Tokens.ink;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button {
+                        text: "Cancel";
+                        clicked => { root.identify-open = false; root.identify-closed(); }
+                    }
+                    Button {
+                        text: "Apply";
+                        enabled: root.identify-selected >= 0;
+                        clicked => { root.identify-apply(); }
+                    }
+                }
+            }
+        }
+    }
+    if root.album-info-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        background: #00000022;
+        TouchArea { }
+        AlbumInfoPanel {
+            width: Math.min(640px, parent.width - 24px);
+            height: Math.min(438px, parent.height - 24px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            data <=> root.album-info-data;
+            status: root.album-info-status;
+            error: root.album-info-error;
+            accepted => { root.album-info-accepted(); }
+            closed => { root.album-info-open = false; root.album-info-closed(); }
+        }
+    }
+    if root.get-info-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        background: #00000022;
+        TouchArea { }
+        GetInfoPanel {
+            save-confirmation-open: root.artwork-confirm-open;
+            show-album-year: root.show-album-year;
+            width: Math.min(716px, parent.width - 24px);
+            height: Math.min(638px, parent.height - 24px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            artwork-items: root.info-artwork-items;
+            artwork-busy: root.info-artwork-busy;
+            artwork-cancel-work => { root.artwork-cancel-work(); }
+            artwork-status: root.info-artwork-status;
+            artwork-selected <=> root.info-artwork-selected;
+            artwork-primary: root.info-artwork-primary;
+            artwork-set-primary => { root.artwork-set-primary(); }
+            data <=> root.info-data;
+            metadata-status: root.info-metadata-status;
+            metadata-error: root.info-metadata-error;
+            cover: root.info-artwork;
+            has-artwork: root.info-has-artwork;
+            has-previous: root.info-has-previous;
+            has-next: root.info-has-next;
+            current-tab <=> root.info-tab;
+            navigate(delta) => { root.navigate-info(delta); }
+            closed => { root.get-info-open = false; }
+            accepted => { root.info-accepted(); }
+            performer-added(name, featured) => { root.info-performer-added(name, featured); }
+            performer-removed(index) => { root.info-performer-removed(index); }
+            artwork-add => { root.artwork-add(); }
+            artwork-replace => { root.artwork-replace(); }
+            artwork-remove => { root.artwork-remove(); }
+            artwork-find-online => { root.artwork-find-online(); }
+            artwork-paste => { root.artwork-paste(); }
+            artwork-context-requested(at) => { root.artwork-context-requested(at); }
+        }
+    }
+    if root.conversion-modal-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height; background: #00000022;
+        TouchArea { }
+        ImportConvertPanel {
+            width: Math.min(660px, parent.width - 24px);
+            // The panel's rows, its note and its buttons come to a little over
+            // 500 px; at 460 the button row was drawn below the panel's own
+            // bottom edge and overlapped the table.
+            height: Math.min(700px, parent.height - 24px);
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            source: root.conversion-source;
+            cd-available: root.selected-disc >= 0;
+            busy: root.conversion-busy; has-files: root.conversion-has-files;
+            queue: root.conversion-queue;
+            status: root.conversion-status;
+            cd-status: root.conversion-cd-status;
+            progress: root.conversion-progress;
+            progress-label: root.conversion-progress-label;
+            disc-named: root.disc-named;
+            disc-album: root.disc-album;
+            disc-artist: root.disc-artist;
+            disc-year: root.disc-year;
+            disc-track-rows: root.disc-track-rows;
+            destination <=> root.conversion-destination;
+            encoder <=> root.conversion-encoder;
+            add-to-library <=> root.conversion-add;
+            bit-rate-choices: root.conversion-bit-rates;
+            sample-rate-choices: root.conversion-sample-rates;
+            bit-rate-visible: root.conversion-bit-rate-visible;
+            sample-rate-visible: root.conversion-sample-rate-visible;
+            bit-rate <=> root.conversion-bit-rate;
+            sample-rate <=> root.conversion-sample-rate;
+            channels <=> root.conversion-channels;
+            choose-files => { root.conversion-choose(); }
+            browse-destination => { root.conversion-browse(); }
+            scan-cd => { root.conversion-scan-cd(); }
+            start => { root.conversion-start(); }
+            stop => { root.conversion-stop(); }
+            add-selection => { root.conversion-add-selection(); }
+            remove-from-queue(index) => { root.conversion-remove-from-queue(index); }
+            encoder-changed(index) => { root.conversion-encoder-changed(index); }
+            closed => { root.conversion-open = false; root.conversion-closed(); }
+        }
+    }
+    if root.playlist-name-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height; background: #00000022;
+        TouchArea { }
+        PlaylistPanel {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            heading: root.playlist-name-heading;
+            confirm-label: root.playlist-name-confirm-label;
+            name <=> root.playlist-name-value;
+            smart: root.playlist-name-smart;
+            smart-months <=> root.playlist-name-months;
+            preview: root.playlist-name-preview;
+            smart-months-changed(months) => { root.playlist-name-months-changed(months); }
+            confirmed(name) => { root.playlist-name-confirmed(name); }
+            cancelled => { root.playlist-name-cancelled(); }
+        }
+    }
+    if root.playlist-delete-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height; background: #00000022;
+        TouchArea { }
+        PlaylistDeletePanel {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            name: root.playlist-delete-name;
+            confirmed => { root.playlist-delete-confirmed(); }
+            cancelled => { root.playlist-delete-cancelled(); }
+        }
+    }
+    if root.missing-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height; background: #00000022;
+        TouchArea { }
+        MissingPanel {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            title: root.missing-title;
+            detail: root.missing-detail;
+            count: root.missing-count;
+            can-remove: root.missing-can-remove;
+            locate-file => { root.missing-locate-file(); }
+            locate-folder => { root.missing-locate-folder(); }
+            check-again => { root.missing-check-again(); }
+            remove => { root.missing-remove(); }
+            cancel => { root.missing-open = false; library-focus.focus(); }
+        }
+    }
+    if root.delete-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height; background: #00000022;
+        TouchArea { }
+        DeletePanel {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            count: root.delete-count;
+            kind <=> root.delete-kind;
+            remember <=> root.delete-remember;
+            confirmed => { root.delete-confirmed(); }
+            cancelled => { root.delete-open = false; }
+        }
+    }
+    // The enlarged cover: the whole window, the picture at its largest, and a
+    // click anywhere to put it back. It sits above everything else because it is
+    // what the operator is looking at.
+    if root.artwork-expanded: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: #0b0b0ce8;
+        TouchArea { clicked => { root.artwork-expanded = false; } }
+        Rectangle {
+            // A single cover gets the whole available stage. Only a gallery
+            // reserves room for the thumbnails and its navigation strip.
+            width: root.artwork-lightbox-count > 1
+                ? Math.min(parent.width - 80px, 720px)
+                : Math.max(0px, parent.width - 80px);
+            height: root.artwork-lightbox-count > 1
+                ? Math.min(parent.height - 158px, 720px)
+                : Math.max(0px, parent.height - 90px);
+            x: (parent.width - self.width) / 2;
+            y: root.artwork-lightbox-count > 1
+                ? Math.max(20px, (parent.height - self.height - 78px) / 2)
+                : 20px;
+            background: transparent;
+            clip: true;
+            if root.artwork-lightbox-count > 0 && root.artwork-lightbox-items[root.artwork-lightbox-current].readable: Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.artwork-lightbox-items[root.artwork-lightbox-current].preview;
+                image-fit: contain;
+            }
+            if root.artwork-lightbox-count == 0 && root.has-artwork: Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.artwork;
+                image-fit: contain;
+            }
+            if root.artwork-lightbox-count == 0 && !root.has-artwork: ArtworkPlaceholder { symbol: "note"; }
+        }
+        if root.artwork-lightbox-count > 1: Text {
+            text: "<";
+            width: 54px; height: 80px;
+            x: 14px;
+            y: (parent.height - self.height) / 2;
+            color: #f0f0f0;
+            font-size: 34px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            TouchArea { clicked => { root.artwork-lightbox-selected = mod(root.artwork-lightbox-current + root.artwork-lightbox-count - 1, root.artwork-lightbox-count); } }
+        }
+        if root.artwork-lightbox-count > 1: Text {
+            text: ">";
+            width: 54px; height: 80px;
+            x: parent.width - 68px;
+            y: (parent.height - self.height) / 2;
+            color: #f0f0f0;
+            font-size: 34px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            TouchArea { clicked => { root.artwork-lightbox-selected = mod(root.artwork-lightbox-current + 1, root.artwork-lightbox-count); } }
+        }
+        if root.artwork-lightbox-count > 1: Rectangle {
+            x: 0; width: parent.width;
+            y: parent.height - 102px;
+            height: 74px;
+            background: #11111188;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                for item[index] in root.artwork-lightbox-items: Rectangle {
+                    width: 54px; height: 54px;
+                    border-radius: 2px;
+                    border-width: index == root.artwork-lightbox-current ? 2px : 1px;
+                    border-color: index == root.artwork-lightbox-current ? Tokens.accent : #ffffff44;
+                    background: #202020;
+                    Image { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; source: item.preview; image-fit: contain; }
+                    TouchArea { clicked => { root.artwork-lightbox-selected = index; } }
+                }
+            }
+        }
+    }
+    // The artist portrait opens full-window, the same way the playing cover
+    // does, and a click anywhere puts it back.
+    if root.portrait-expanded && root.group-browser-has-portrait: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: #0b0b0ce8;
+        TouchArea { clicked => { root.portrait-expanded = false; } }
+        Rectangle {
+            width: Math.max(0px, parent.width - 80px);
+            height: Math.max(0px, parent.height - 90px);
+            x: (parent.width - self.width) / 2;
+            y: 20px;
+            background: transparent;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.group-browser-portrait;
+                image-fit: contain;
+            }
+        }
+    }
+    // With a menu open, the keyboard drives it: arrows move within a menu or
+    // along the bar, Enter activates, Escape closes. The scope takes focus when
+    // it is created, which is when a menu opens.
+    if root.open-menu >= 0 && !root.preferences-open && !root.get-info-open && !root.album-info-open && !root.conversion-modal-open && !root.delete-open && !root.missing-open && !root.playlist-name-open && !root.playlist-delete-open: FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            // Alt leaves the menu and returns to the library, wherever the menu
+            // was opened from.
+            if (event.text == "\u{0012}") {
+                root.open-menu = -1;
+                root.open-sub = -1;
+                root.menu-highlight = -1;
+                library-focus.focus();
+                return accept;
+            }
+            if event.text == Key.Escape {
+                root.open-menu = -1;
+                root.open-sub = -1;
+                root.menu-highlight = -1;
+                library-focus.focus();
+                return accept;
+            }
+            if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                let step = event.text == Key.DownArrow ? 1 : -1;
+                root.menu-highlight = Math.max(0, Math.min(root.menu-entries.length - 1, root.menu-highlight + step));
+                return accept;
+            }
+            if event.text == Key.Return {
+                let index = root.menu-highlight;
+                if (index >= 0 && index < root.menu-entries.length) {
+                    let entry = root.menu-entries[index];
+                    if (!entry.separator && entry.enabled) {
+                        if (entry.submenu) { root.submenu-opened(entry.id); } else { root.menu-activated(entry.id); }
+                    }
+                }
+                return accept;
+            }
+            if event.text == Key.LeftArrow || event.text == Key.RightArrow {
+                let count = root.menu-titles.length;
+                if (count > 0) {
+                    let step = event.text == Key.RightArrow ? 1 : -1;
+                    let next = mod(root.open-menu + step + count, count);
+                    root.open-menu = next;
+                    root.menu-highlight = -1;
+                    root.menu-opened(next);
+                }
+                return accept;
+            }
+            reject
+        }
+    }
+    }
+    if root.context-open: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: transparent;
+        TouchArea {
+            clicked => { root.context-open = false; root.open-sub = -1; }
+        }
+        context-panel := ContextSheet {
+            x: Math.min(root.context-x, root.width - self.width - 8px);
+            y: Math.min(root.context-y, root.height - self.height - 8px);
+            entries: root.context-entries;
+            font-size: root.body-size;
+            stay-open: root.context-stay-open;
+            activated(id) => {
+                root.context-open = false;
+                root.context-chosen(id);
+            }
+            toggled(id) => { root.context-toggled(id); }
+            submenu-opened(id) => {
+                root.context-submenu-x = context-panel.x + context-panel.sub-panel-x;
+                root.context-submenu-y = context-panel.y;
+                root.submenu-opened(id);
+            }
+            row-hovered(id, has-submenu) => {
+                if (!has-submenu) { root.open-sub = -1; }
+            }
+        }
+        if root.open-sub >= 0: ContextSheet {
+            width: 300px;
+            x: Math.min(context-panel.x + context-panel.sub-panel-x, root.width - self.width - 8px);
+            y: Math.min(context-panel.y, root.height - self.height - 8px);
+            entries: root.menu-sub-entries;
+            font-size: root.body-size;
+            activated(id) => {
+                root.context-open = false;
+                root.context-chosen(id);
+            }
+        }
+    }
+
+    if root.artwork-confirm-open && root.get-info-open: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        background: #00000022;
+        TouchArea { }
+        ArtworkSaveConfirmation {
+            x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+            width: Math.min(450px,parent.width - 24px); height: Math.min(260px,parent.height - 24px);
+            count: root.artwork-confirm-count; song: root.info-data.name;
+            decided(accepted) => {
+                root.artwork-save-decision(accepted);
+            }
+        }
+    }
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

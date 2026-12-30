@@ -1,0 +1,20 @@
+[package]
+name = "eternal-db"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Private EternalDB knowledge and listening stores"
+
+[[bin]]
+name = "eternal-library-shadow"
+path = "src/bin/library-shadow.rs"
+
+[dependencies]
+anyhow.workspace = true
+eternal-core = { path = "../eternal-core" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+eternal-sync = { path = "../eternal-sync" }
+uuid = { version = "1", features = ["v7"] }
+serde.workspace = true
+serde_json = "1"

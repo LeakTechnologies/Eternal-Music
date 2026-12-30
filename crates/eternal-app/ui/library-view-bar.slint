@@ -1,0 +1,108 @@
+import { Tokens } from "theme.slint";
+
+export component ViewTab inherits FocusScope {
+    in property <string> title;
+    in property <bool> active;
+    in property <int> index;
+    callback chosen();
+    callback stepped();
+    callback menu-requested();
+    callback library-requested();
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.title;
+    accessible-enabled: root.enabled;
+    accessible-item-index: root.index;
+    accessible-item-selectable: root.enabled;
+    accessible-item-selected: root.active;
+    accessible-action-default => { if (root.enabled) { root.focus(); root.chosen(); } }
+    key-pressed(event) => {
+        if (event.text == "\u{0012}") {
+            if (!event.repeat) { root.menu-requested(); }
+            return accept;
+        }
+        if (event.text == Key.DownArrow || event.text == Key.Escape) {
+            root.library-requested();
+            return accept;
+        }
+        if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+            root.stepped();
+            return accept;
+        }
+        if (event.text == Key.Return || event.text == " ") {
+            root.chosen();
+            return accept;
+        }
+        reject
+    }
+    Rectangle {
+        border-radius: 11px;
+        border-width: root.active || root.has-focus ? 1px : 0px;
+        border-color: root.has-focus ? Tokens.accent : Tokens.divider;
+        background: root.active ? @linear-gradient(180deg, Tokens.chrome, Tokens.chrome-top) : transparent;
+        Text {
+            text: root.title;
+            color: root.enabled ? Tokens.ink : Tokens.muted-ink;
+            font-weight: Tokens.font-weight-medium;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        TouchArea {
+            enabled: root.enabled;
+            clicked => { root.focus(); root.chosen(); }
+        }
+    }
+}
+
+// The five library tabs are intentional product surface. Keeping them present
+// is independent of whether each presentation is implemented yet.
+export component LibraryViewBar inherits Rectangle {
+    in property <int> current: 4;
+    callback chosen(int);
+    callback menu-requested();
+    callback library-requested();
+    accessible-role: tab-list;
+    accessible-label: "Library views";
+    accessible-item-count: 5;
+    background: transparent;
+    width: 340px;
+    height: 22px;
+
+    HorizontalLayout {
+        spacing: 2px;
+        songs := ViewTab {
+            title: "Songs"; index: 0; active: root.current == 0;
+            chosen => { root.chosen(0); }
+            stepped => { albums.focus(); root.chosen(1); }
+            menu-requested => { root.menu-requested(); }
+            library-requested => { root.library-requested(); }
+        }
+        albums := ViewTab {
+            title: "Albums"; index: 1; active: root.current == 1;
+            chosen => { root.chosen(1); }
+            stepped => { songs.focus(); root.chosen(0); }
+            menu-requested => { root.menu-requested(); }
+            library-requested => { root.library-requested(); }
+        }
+        ViewTab {
+            title: "Artists"; index: 2; active: root.current == 2;
+            chosen => { root.chosen(2); }
+            stepped => { genres.focus(); root.chosen(3); }
+            menu-requested => { root.menu-requested(); }
+            library-requested => { root.library-requested(); }
+        }
+        genres := ViewTab {
+            title: "Genres"; index: 3; active: root.current == 3;
+            chosen => { root.chosen(3); }
+            stepped => { playlists.focus(); root.chosen(4); }
+            menu-requested => { root.menu-requested(); }
+            library-requested => { root.library-requested(); }
+        }
+        playlists := ViewTab {
+            title: "Playlists"; index: 4; active: root.current == 4;
+            chosen => { root.chosen(4); }
+            stepped => { songs.focus(); root.chosen(0); }
+            menu-requested => { root.menu-requested(); }
+            library-requested => { root.library-requested(); }
+        }
+    }
+}

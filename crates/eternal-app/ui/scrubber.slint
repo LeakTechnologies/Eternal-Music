@@ -1,0 +1,118 @@
+// The progress scrubber in the interface display.
+//
+// The stock slider was replaced because its knob is a rounded pill that widens
+// from 12 to 14 px on hover, so under a still pointer the head changes shape
+// rather than the control showing where it is. This one draws the original's
+// diamond head on a thin groove: the head keeps its shape whether or not the
+// pointer is over it, and the only hover response is a slightly stronger tone.
+//
+// The contract is the one the window already used: `changed` when a drag begins,
+// `released` with the value that was chosen when the button comes up. The value
+// is not written here - the player owns the position, and the window decides when
+// a seek is committed.
+import { Tokens } from "theme.slint";
+
+export component Scrubber inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in-out property <float> value: 0;
+    in property <bool> enabled: true;
+    // The active player field is artwork-only; its groove must not borrow the
+    // window theme. The idle player keeps the normal theme roles.
+    in property <bool> on-artwork: false;
+    // The transport accent: the song artwork colour when available, otherwise
+    // the active Eternal theme accent. The seek fill follows the play pill.
+    in property <color> accent: Tokens.accent;
+    callback changed(float);
+    callback released(float);
+    callback cancelled();
+    accessible-role: slider;
+    accessible-label: "Playback position";
+    accessible-enabled: root.enabled;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: 5;
+    accessible-action-set-value(v) => {
+        if (root.enabled && v.is-float()) { root.released(Math.max(root.minimum, Math.min(root.maximum, v.to-float()))); }
+    }
+    accessible-action-increment => { if (root.enabled) { root.released(Math.min(root.maximum, root.value + 5)); } }
+    accessible-action-decrement => { if (root.enabled) { root.released(Math.max(root.minimum, root.value - 5)); } }
+    changed enabled => {
+        if (!root.enabled && root.dragging) { root.dragging = false; root.cancelled(); }
+    }
+
+    height: 14px;
+    background: transparent;
+
+    private property <bool> dragging: false;
+    private property <float> span: Math.max(0.0001, root.maximum - root.minimum);
+    private property <length> travel: Math.max(0px, root.width - 8px);
+    private property <length> head-x: Math.max(0px, Math.min(root.travel, (root.value - root.minimum) / root.span * root.travel));
+    // The groove starts at the text column's left edge. The diamond still
+    // travels between 0 and width - 8, so its centre ends at width - 4.
+    private property <length> groove-width: Math.max(0px, root.width - 4px);
+
+    // The groove, and the part of it that has been played.
+    Rectangle {
+        x: 0px;
+        y: (parent.height - 3px) / 2;
+        width: root.groove-width;
+        height: 3px;
+        border-radius: 1.5px;
+        background: root.on-artwork ? #ffffff33 : Tokens.divider;
+    }
+    Rectangle {
+        x: 0px;
+        y: (parent.height - 3px) / 2;
+        width: Math.min(root.groove-width, root.head-x + 4px);
+        height: 3px;
+        border-radius: 1.5px;
+        background: root.enabled
+            ? root.accent
+            : (root.on-artwork ? #ffffff66 : Tokens.muted-ink);
+    }
+    // The head: a diamond, the shape the original draws on its own scrubber.
+    Path {
+        x: root.head-x;
+        y: (parent.height - 8px) / 2;
+        width: 8px;
+        height: 8px;
+        viewbox-width: 8;
+        viewbox-height: 8;
+        commands: "M 4 0 L 8 4 L 4 8 L 0 4 Z";
+        fill: root.enabled ? root.accent : (root.on-artwork ? #ffffff88 : Tokens.secondary-ink);
+    }
+
+    /// The value a pointer at this x selects.
+    pure function value-at(x: length) -> float {
+        let ratio = root.groove-width > 0px ? Math.max(0.0, Math.min(1.0, x / root.groove-width)) : 0.0;
+        return root.minimum + ratio * root.span;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+
+
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.dragging = true;
+                root.changed(root.value-at(self.mouse-x));
+                root.value = root.value-at(self.mouse-x);
+            }
+            if (event.kind == PointerEventKind.move && root.dragging) {
+                root.value = root.value-at(self.mouse-x);
+            }
+            if (event.kind == PointerEventKind.up && root.dragging) {
+                root.dragging = false;
+                root.released(root.value-at(self.mouse-x));
+            }
+            if (event.kind == PointerEventKind.cancel) {
+                root.dragging = false;
+                root.cancelled();
+            }
+        }
+    }
+}
+

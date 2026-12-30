@@ -1,0 +1,124 @@
+# Continuous integration for Eternal.
+#
+# The jobs are ordered cheapest-and-most-useful first, and the ones that run by
+# default need no external dependency at all. That is deliberate: FFmpeg is
+# bring-your-own on a developer machine and `.cargo/config.toml` is git-ignored,
+# so a runner cannot discover it. Every check below that does not pass
+# `native-ffmpeg` therefore exercises the same source the decoder uses, minus the
+# decoder itself — which is where the fidelity-critical logic lives anyway:
+# the library model, smart playlists, import, and the movement rules.
+#
+# The `native` job is where FFmpeg is needed, and it is opt-in: it runs only when
+# the repository variable `ETERNAL_CI_NATIVE` is `true`. Without a pinned FFmpeg
+# it would fail for an environmental reason, and a red check that means "the
+# runner has no FFmpeg" trains everyone to ignore the badge.
+name: CI
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+  workflow_dispatch:
+
+# A superseded run on the same branch has nothing to add.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Keep warnings visible but do not turn the accumulated preview-tree warnings
+  # into missing build/test coverage; clippy still runs every target.
+
+jobs:
+  # The guard this job exists for: a clean checkout of the commit must compile on
+  # its own. On 2026-10-23 six commits landed that referenced `disc.rs` and
+  # `media_import.rs` while both were untracked, so HEAD did not build anywhere
+  # except the working tree it was committed from. `cargo check` without any
+  # feature flags catches exactly that in under a minute, because the module
+  # resolver fails before the decoder is ever reached.
+  checkout-builds:
+    name: clean checkout builds
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the workspace as a fresh clone sees it
+        run: cargo check --workspace --all-targets
+
+  # Formatting and linting, platform-agnostic, no native dependency.
+  quality:
+    name: format and lints
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libfontconfig1-dev libasound2-dev libwayland-dev
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets
+
+  # The behaviour the fidelity work depends on. Runs on both hosts: the library
+  # model and the playlist rules must not quietly acquire a platform assumption.
+  test:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libfontconfig1-dev libasound2-dev libwayland-dev
+      - name: Test the workspace without the decoder
+        run: cargo test --workspace
+      # The Windows host is where the shell and recycle-bin bindings run; the
+      # audio device is never opened, because the player's tests use a null sink.
+      - name: Windows-specific crates
+        if: runner.os == 'Windows'
+        run: cargo test -p eternal-windows
+
+  # Opt-in, because it needs FFmpeg.
+  #
+  # To enable: set the repository variable ETERNAL_CI_NATIVE to `true` and point
+  # FFMPEG_DIR at a pinned build. Nothing in this repository installs FFmpeg; the
+  # step below expects it to already exist, so that CI stays a checker rather than
+  # an installer.
+  native:
+    name: decoder and playback
+    if: vars.ETERNAL_CI_NATIVE == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Require FFmpeg
+        shell: pwsh
+        run: |
+          if (-not $env:FFMPEG_DIR) {
+            throw 'FFmpeg is not configured; set FFMPEG_DIR for this runner.'
+          }
+          if (-not (Test-Path (Join-Path $env:FFMPEG_DIR 'bin/ffmpeg.exe'))) {
+            throw "No ffmpeg.exe under $env:FFMPEG_DIR/bin"
+          }
+      - name: Lints with the decoder enabled
+        run: cargo clippy --workspace --all-targets --features eternal-app/native-ffmpeg
+      - name: Tests with the decoder enabled
+        run: cargo test --workspace --features eternal-app/native-ffmpeg

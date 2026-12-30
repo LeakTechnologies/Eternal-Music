@@ -1,0 +1,44 @@
+import { Tokens } from "theme.slint";
+
+// A compact determinate progress block used by conversion and CD import.
+// Value is a 0..1 fraction; the caller's label includes the matching percent.
+export component ProgressBar inherits Rectangle {
+    in property <float> value: 0;
+    in property <string> label: "";
+    in property <bool> active: false;
+
+    height: root.active ? 42px : 0px;
+    background: transparent;
+    visible: root.active;
+
+    if root.active: VerticalLayout {
+        padding-top: 2px;
+        padding-bottom: 2px;
+        spacing: 5px;
+
+        Text {
+            text: root.label;
+            height: 16px;
+            color: Tokens.secondary-ink;
+            font-size: 11px;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Rectangle {
+            width: parent.width;
+            height: 8px;
+            border-radius: 4px;
+            background: Tokens.divider;
+            clip: true;
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: root.value <= 0 ? 0px : (root.value >= 1 ? parent.width : parent.width * root.value);
+                height: parent.height;
+                border-radius: 4px;
+                background: Tokens.accent;
+            }
+        }
+    }
+}

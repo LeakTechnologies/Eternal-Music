@@ -1,0 +1,603 @@
+// A grouped Albums presentation. The cards are the album occurrences in the
+// current view; the selected album's tracks stay below the grid so a desktop
+// user can inspect and play an album without leaving the page.
+import { Tokens } from "theme.slint";
+import { ArtworkPlaceholder } from "artwork-placeholder.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct AlbumGridItem {
+    title: string,
+    artist: string,
+    cover: image,
+    has-cover: bool,
+    has-accent: bool,
+    cover-accent: color,
+    track-count: int,
+    playing: bool,
+    selected: bool,
+}
+
+export struct AlbumGridTrack {
+    library-row: int,
+    number: string,
+    title: string,
+    duration: string,
+    rating: int,
+    playing: bool,
+    selected: bool,
+    track-index: int,
+    disc-heading: bool,
+    y: length,
+    height: length,
+}
+
+export component AlbumGrid inherits FocusScope {
+    in property <[AlbumGridItem]> items;
+    /// Number of albums in the full result, not just the visible window.
+    in property <int> total-items: 0;
+    /// Global index represented by `items[0]`.
+    in property <int> window-start: 0;
+    /// Selected album panel data stays separate from the window, so the panel
+    /// remains correct even when the selected card is outside the materialised
+    /// rows.
+    in property <bool> selected-has-cover: false;
+    in property <image> selected-cover;
+    in property <bool> selected-has-accent: false;
+    in property <color> selected-cover-accent: transparent;
+    in property <int> selected-track-count: 0;
+    callback window-requested(int, int);
+    in property <[AlbumGridTrack]> tracks;
+    in property <[bool]> selected-rows;
+    in property <int> selection-count;
+    in-out property <int> current: 0;
+    in-out property <bool> expanded: false;
+    in-out property <length> scroll-y: 0px;
+    in property <string> album-title;
+    in property <string> album-artist;
+    callback selected(int);
+    callback activated(int);
+    callback track-activated(int);
+    callback track-selected(int, bool, bool);
+    callback album-context(int, Point);
+    callback album-selected(int, bool, bool);
+    callback song-context(int, Point);
+    callback rating-requested(int, int);
+    callback clear-selection();
+    callback select-all-tracks();
+
+    private property <length> page-padding: 14px;
+    private property <length> gap: 16px;
+    private property <length> min-card-width: 176px;
+    // Reserve the trailing gutter even when the overlay scrollbar is hidden.
+    private property <length> grid-width: Math.max(0px, scroll.width - root.page-padding);
+    out property <int> columns: Math.max(1, Math.floor((root.grid-width + root.gap) / (root.min-card-width + root.gap)));
+    private property <length> card-width: (root.grid-width - (root.columns - 1) * root.gap) / root.columns;
+    // Reserve two title lines and one artist line without growing the cards.
+    private property <length> card-height: card-width + 62px;
+    private property <int> selected-row: Math.floor(root.current / root.columns);
+    // The first click opens or closes a card. A second click on the same card
+    // inside the platform's double-click window starts the album. The window is
+    // tracked here rather than with TouchArea.double-clicked because selecting
+    // or closing the card refreshes its model between the two clicks.
+    private property <int> pending-click-index: -1;
+    private property <bool> card-control: false;
+    private property <bool> card-shift: false;
+    click-timer := Timer {
+        interval: 500ms;
+        running: false;
+        triggered => {
+            root.pending-click-index = -1;
+            self.running = false;
+        }
+    }
+    private property <length> panel-gap: 10px;
+    private property <length> panel-header: 92px;
+    private property <length> panel-row: 28px;
+    private property <bool> has-panel-accent: root.selected-has-cover
+        && root.selected-has-accent;
+    private property <color> panel-surface: root.has-panel-accent
+        ? root.selected-cover-accent : Tokens.canvas;
+    private property <color> panel-ink: root.has-panel-accent ? #171319 : Tokens.ink;
+    private property <color> panel-secondary: root.has-panel-accent ? #332c34 : Tokens.muted-ink;
+    private property <color> panel-divider: root.has-panel-accent ? root.panel-surface.darker(0.22) : Tokens.divider;
+    private property <color> panel-stripe: root.has-panel-accent ? root.panel-surface.darker(0.06) : Tokens.stripe;
+    private property <color> panel-selection: root.has-panel-accent ? root.panel-surface.darker(0.13) : Tokens.selection;
+    private property <color> panel-selection-ink: root.has-panel-accent ? root.panel-ink : Tokens.selection-ink;
+    // The play control follows the album palette rather than the window accent.
+    // Darkening the lifted cover accent keeps it distinct from the panel wash.
+    private property <color> panel-play: root.has-panel-accent
+        ? root.selected-cover-accent.darker(0.18) : Tokens.accent;
+    private property <color> panel-play-ink: root.has-panel-accent ? root.panel-ink : Tokens.accent-ink;
+    // The panel and all its tracks are part of the outer grid's scroll extent.
+    in property <length> tracks-height;
+    private property <length> panel-height: root.panel-header + root.tracks-height + 8px;
+    // The panel and the space it reserves appear together. Animating the
+    // height and opacity of a clipped panel inside the grid let partial
+    // frames through: covers below the fold could disappear while the new
+    // panel was still being painted. A deterministic fold is preferable to a
+    // transition that can show two albums at once.
+    private property <float> panel-progress: root.expanded && root.total-items > 0 ? 1.0 : 0.0;
+    private property <length> fold-offset: (root.panel-height + root.panel-gap) * root.panel-progress;
+    private property <length> fold-start: (root.selected-row + 1) * root.card-height;
+    private property <length> content-height: Math.ceil(root.total-items / root.columns) * root.card-height
+        + root.fold-offset;
+    private property <length> scroll-limit: Math.max(0px, root.content-height - scroll.visible-height);
+
+    // Slint reports scroll-y as a negative translation of the content.
+    out property <int> cover-start: root.row-at(-root.scroll-y) * root.columns;
+    out property <int> cover-end: Math.min(root.total-items,
+        (root.row-at(-root.scroll-y + scroll.visible-height) + 2) * root.columns);
+    changed cover-start => { if (root.total-items > 0) { root.window-requested(root.cover-start, root.cover-end); } }
+    changed cover-end => { if (root.total-items > 0) { root.window-requested(root.cover-start, root.cover-end); } }
+
+    pure function row-at(offset: length) -> int {
+        if (offset >= root.fold-start && offset < root.fold-start + root.fold-offset) {
+            return root.selected-row;
+        }
+        return Math.floor(Math.max(0px, offset - (offset >= root.fold-start ? root.fold-offset : 0px))
+            / root.card-height);
+    }
+
+    pure function card-y(index: int) -> length {
+        return Math.floor(index / root.columns) * root.card-height
+            + (Math.floor(index / root.columns) > root.selected-row ? root.fold-offset : 0px);
+    }
+
+    function scroll-to(offset: length) {
+        root.scroll-y = -Math.clamp(offset, 0px, root.scroll-limit);
+    }
+
+    function keep-card-visible() {
+        let top = root.card-y(root.current);
+        let bottom = top + root.card-height;
+        if (top < -root.scroll-y || root.card-height >= scroll.visible-height) {
+            root.scroll-to(top);
+        } else if (bottom > -root.scroll-y + scroll.visible-height) {
+            root.scroll-to(bottom - scroll.visible-height);
+        }
+    }
+
+    public function reveal-current() {
+        root.keep-card-visible();
+        root.focus();
+    }
+
+    changed scroll-limit => {
+        if (root.visible) { root.scroll-to(-root.scroll-y); }
+    }
+
+    changed items => {
+        if (root.total-items == 0) {
+            root.current = 0;
+            root.expanded = false;
+        } else if (root.current >= root.total-items) {
+            root.current = root.total-items - 1;
+        }
+    }
+
+    changed visible => { if (root.visible) { root.focus(); } }
+
+    function collapse() {
+        let old-top = -root.scroll-y;
+        let removed-height = root.fold-offset;
+        root.expanded = false;
+        root.clear-selection();
+        if (old-top >= root.fold-start + removed-height) {
+            root.scroll-to(old-top - removed-height);
+        } else if (old-top >= root.fold-start) {
+            root.keep-card-visible();
+        }
+        root.focus();
+    }
+
+    function select(index: int, toggle: bool) {
+        if (root.total-items == 0) { return; }
+        let next = Math.clamp(index, 0, root.total-items - 1);
+        if (next == root.current && root.expanded) {
+            if (toggle) { root.collapse(); }
+            return;
+        }
+        let anchor = root.card-y(next) + root.scroll-y;
+        root.current = next;
+        // The host fills the title, palette and track model synchronously. It
+        // must do that before the fold becomes visible, otherwise the opening
+        // frame still carries the previous album's panel height and rows.
+        root.selected(root.current);
+        root.expanded = true;
+        root.scroll-to(root.card-y(next) - anchor);
+        if (!toggle) { root.keep-card-visible(); }
+        root.focus();
+    }
+
+    public function navigate(event: KeyEvent) -> EventResult {
+        if (event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift
+            && !event.modifiers.meta && event.text.to-lowercase() == "a") {
+            if (root.expanded && !event.repeat) { root.select-all-tracks(); }
+            return accept;
+        }
+        if (root.total-items == 0 || event.modifiers.control || event.modifiers.alt
+            || event.modifiers.shift || event.modifiers.meta) { return reject; }
+        if (event.text == Key.LeftArrow) { root.select(root.current - 1, false); return accept; }
+        if (event.text == Key.RightArrow) { root.select(root.current + 1, false); return accept; }
+        if (event.text == Key.UpArrow) { root.select(root.current - root.columns, false); return accept; }
+        if (event.text == Key.DownArrow) { root.select(root.current + root.columns, false); return accept; }
+        if (event.text == Key.Home) { root.select(0, false); return accept; }
+        if (event.text == Key.End) { root.select(root.total-items - 1, false); return accept; }
+        if (event.text == Key.Escape && root.expanded) { root.collapse(); return accept; }
+        if (event.text == Key.Return) {
+            if (!event.repeat) { root.activated(root.current); }
+            return accept;
+        }
+        return reject;
+    }
+
+    key-pressed(event) => { return root.navigate(event); }
+
+    Rectangle {
+        clip: true;
+        background: transparent;
+
+        scroll := ScrollView {
+            x: root.page-padding;
+            y: root.page-padding;
+            width: Math.max(0px, root.width - 2 * root.page-padding);
+            height: Math.max(0px, root.height - 2 * root.page-padding);
+            content-y <=> root.scroll-y;
+            content-width: self.visible-width;
+            content-height: root.content-height;
+            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            for item[index] in root.items: Rectangle {
+                private property <int> item-index: index + root.window-start;
+                x: Math.mod(item-index, root.columns) * (root.card-width + root.gap);
+                y: root.card-y(item-index);
+                width: root.card-width;
+                height: root.card-height;
+                // Only the materialised window paints; the model itself is
+                // limited to this window plus overscan by the host.
+                visible: item-index >= root.cover-start && item-index < root.cover-end;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: root.card-width;
+                    border-radius: 3px;
+                    background: Tokens.canvas;
+                    border-width: item-index == root.current ? 3px : 1px;
+                    border-color: item-index == root.current
+                        ? Tokens.accent
+                        : (card-touch.has-hover ? Tokens.muted-ink : Tokens.divider);
+                    clip: true;
+
+                    if item.has-cover: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: item.cover;
+                        image-fit: cover;
+                    }
+                    if !item.has-cover: ArtworkPlaceholder {
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    if item.selected: Rectangle {
+                        width: parent.width;
+                        height: parent.height;
+                        background: Tokens.selection;
+                        opacity: 0.22;
+                    }
+                    if item.selected: Rectangle {
+                        width: parent.width;
+                        height: parent.height;
+                        border-width: 2px;
+                        border-color: Tokens.selection;
+                        border-radius: 3px;
+                        background: transparent;
+                    }
+                    if item-index == root.current: Rectangle {
+                        width: parent.width;
+                        height: parent.height;
+                        border-width: 3px;
+                        border-color: Tokens.accent;
+                        border-radius: 3px;
+                        background: transparent;
+                    }
+                    if item.playing: Rectangle {
+                        x: 0; y: parent.height - 4px;
+                        width: parent.width; height: 4px;
+                        background: Tokens.accent;
+                    }
+                }
+                Text {
+                    x: 2px;
+                    y: root.card-width + 3px;
+                    width: parent.width - 4px;
+                    height: 34px;
+                    text: item.title;
+                    color: item-index == root.current ? Tokens.accent : Tokens.ink;
+                    font-weight: Tokens.font-weight-medium;
+                    vertical-alignment: top;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                Text {
+                    x: 2px;
+                    y: root.card-width + 39px;
+                    width: parent.width - 4px;
+                    height: 18px;
+                    text: item.artist;
+                    color: Tokens.muted-ink;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                card-touch := TouchArea {
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down) {
+                            root.card-control = event.modifiers.control;
+                            root.card-shift = event.modifiers.shift;
+                            if (event.button == PointerEventButton.right) {
+                                root.album-context(item-index, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                            }
+                        }
+                    }
+                    accessible-role: button;
+                    accessible-label: item.title + " — " + item.artist;
+                    accessible-action-default => { root.select(item-index, false); }
+                    clicked => {
+                        if (root.card-control || root.card-shift) {
+                            root.album-selected(item-index, root.card-control, root.card-shift);
+                        } else {
+                            // A single click opens a closed album and closes an
+                            // open one. A second click on the same card inside the
+                            // double-click window starts the album instead.
+                            if (root.pending-click-index == item-index) {
+                                root.pending-click-index = -1;
+                                click-timer.stop();
+                                root.select(item-index, false);
+                                root.activated(index);
+                            } else {
+                                root.pending-click-index = item-index;
+                                click-timer.stop();
+                                click-timer.start();
+                                if (item-index == root.current && root.expanded) {
+                                    root.collapse();
+                                } else {
+                                    root.select(item-index, false);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // The selected album folds open as a full-width panel
+            // inside the grid, below the selected row. It is not a fixed detail
+            // pane: the following rows move down, and closing it returns the
+            // grid to its normal flow.
+            if root.panel-progress > 0.001 && root.total-items > 0: Rectangle {
+                x: 0;
+                y: root.fold-start + 4px;
+                width: root.grid-width;
+                height: Math.max(0px, root.panel-height * root.panel-progress);
+                opacity: root.panel-progress;
+                background: root.panel-surface;
+                border-width: 1px;
+                border-color: root.panel-divider;
+                border-radius: 4px;
+                clip: true;
+
+                // The artwork stays a thumbnail in the header. It is not
+                // stretched underneath the read-heavy track table.
+                Rectangle {
+                    x: 12px; y: 10px;
+                    width: 72px; height: 72px;
+                    border-radius: 3px;
+                    background: Tokens.chrome;
+                    border-width: 1px;
+                    border-color: Tokens.divider;
+                    clip: true;
+                    if root.selected-has-cover: Image {
+                        width: parent.width; height: parent.height;
+                        source: root.selected-cover;
+                        image-fit: cover;
+                    }
+                    if !root.selected-has-cover: ArtworkPlaceholder { }
+                }
+
+                Text {
+                    x: 96px;
+                    y: 7px;
+                    width: Math.max(0px, parent.width - 140px);
+                    height: 28px;
+                    text: root.album-title;
+                    color: root.panel-ink;
+                    font-size: 20px;
+                    font-weight: Tokens.font-weight-medium;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    x: 96px;
+                    y: 33px;
+                    width: Math.max(0px, parent.width - 140px);
+                    height: 20px;
+                    text: root.album-artist;
+                    color: root.panel-secondary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    x: 158px;
+                    y: 56px;
+                    width: Math.max(0px, parent.width - 170px);
+                    height: 24px;
+                    text: root.selected-track-count + " tracks";
+                    color: root.panel-secondary;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                Text {
+                    x: parent.width - 32px;
+                    y: 8px;
+                    width: 24px;
+                    height: 24px;
+                    text: "X";
+                    color: root.panel-secondary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    x: parent.width - 38px;
+                    y: 2px;
+                    width: 36px;
+                    height: 32px;
+                    clicked => { root.collapse(); }
+                }
+
+                Rectangle {
+                    x: 96px;
+                    y: 56px;
+                    width: 54px;
+                    height: 24px;
+                    border-radius: 12px;
+                    background: root.panel-play;
+                    Text {
+                        text: "Play";
+                        color: root.panel-play-ink;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        clicked => { root.activated(root.current); }
+                    }
+                }
+
+                Rectangle { y: root.panel-header - 1px; width: parent.width; height: 1px; background: root.panel-divider; }
+                for track in root.tracks: Rectangle {
+                    visible: track.disc-heading;
+                    y: root.panel-header + track.y;
+                    width: parent.width;
+                    height: track.height;
+                    background: root.panel-stripe;
+                    Text {
+                        x: 12px;
+                        width: parent.width - 24px;
+                        height: parent.height;
+                        text: track.title;
+                        color: root.panel-secondary;
+                        font-size: 11px;
+                        font-weight: Tokens.font-weight-medium;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: root.panel-divider; }
+                }
+                for track in root.tracks: Rectangle {
+                    visible: !track.disc-heading;
+                    private property <bool> selected: (track.library-row >= 0
+                        && track.library-row < root.selected-rows.length
+                        && root.selected-rows[track.library-row])
+                        || (root.selection-count == 0 && track.selected);
+                    y: root.panel-header + track.y;
+                    width: parent.width;
+                    height: track.height;
+                    background: self.selected
+                        ? root.panel-selection
+                        : (mod(track.track-index, 2) == 1 ? root.panel-stripe : transparent);
+
+                    // A playing row keeps a distinct accent marker alongside the
+                    // selection surface, so focus, selection and playback are not
+                    // mistaken for one another.
+                    if track.playing: Rectangle {
+                        x: 0; y: 0; width: 3px; height: parent.height;
+                        background: root.has-panel-accent ? root.panel-ink : Tokens.accent;
+                    }
+                    Text {
+                        x: 8px;
+                        width: 46px;
+                        height: parent.height;
+                        text: track.number;
+                        color: parent.selected ? root.panel-selection-ink : root.panel-secondary;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        x: 62px;
+                        width: Math.max(0px, parent.width - 224px);
+                        height: parent.height;
+                        text: track.title;
+                        color: parent.selected ? root.panel-selection-ink : root.panel-ink;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        x: parent.width - 74px;
+                        width: 58px;
+                        height: parent.height;
+                        text: track.duration;
+                        color: parent.selected ? root.panel-selection-ink : root.panel-secondary;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        double-clicked => { root.track-activated(track.track-index); }
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                                root.track-selected(track.library-row, event.modifiers.control, event.modifiers.shift);
+                                root.focus();
+                            }
+                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                root.song-context(track.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                            }
+                        }
+                    }
+                    rating := TouchArea {
+                        x: parent.width - 156px;
+                        width: 80px;
+                        height: parent.height;
+                        property <int> preview-stars: Math.clamp(Math.ceil(self.mouse-x / 16px), 1, 5);
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                root.song-context(track.library-row, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                            }
+                        }
+                        clicked => { root.rating-requested(track.library-row, self.preview-stars); }
+
+                        for star in 5: Text {
+                            x: star * 16px;
+                            width: 16px;
+                            height: parent.height;
+                            text: star < (rating.has-hover ? rating.preview-stars : track.rating) ? "\u{2605}" : "\u{2606}";
+                            color: root.panel-ink;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            if root.panel-progress > 0.001 && root.total-items > 0: Path {
+                x: Math.mod(root.current, root.columns) * (root.card-width + root.gap)
+                    + root.card-width / 2 - 8px;
+                y: root.fold-start - 4px;
+                width: 16px;
+                height: 10px;
+                opacity: root.panel-progress;
+                commands: "M 0 10 L 8 0 L 16 10 Z";
+                fill: root.panel-surface;
+                stroke: root.panel-divider;
+                stroke-width: 1px;
+            }
+        }
+
+        if root.total-items == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No albums to show";
+            color: Tokens.muted-ink;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

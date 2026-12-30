@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/eternal-app", "crates/eternal-audio", "crates/eternal-backdrop", "crates/eternal-core", "crates/eternal-db", "crates/eternal-sync", "crates/eternal-windows"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.97"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"
+tracing = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

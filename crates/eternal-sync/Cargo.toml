@@ -1,0 +1,20 @@
+[package]
+name = "eternal-sync"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Local-network sync host for the Eternal Android client"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json = "1"
+sha2 = "0.10"
+tiny_http = { version = "0.12", features = ["ssl-rustls"] }
+ureq = "2.12"
+rustls-pemfile = "0.2"
+rcgen = "0.13"
+getrandom = "0.3"
+eternal-core = { path = "../eternal-core" }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }

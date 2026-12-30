@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Theme.Eternal" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- The TV shell is always dark. Starting from a light window background
+         produces a white flash before the Compose connecting screen exists. -->
+    <style name="Theme.Eternal.Tv" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/eternal_tv_start_background</item>
+        <item name="android:colorBackground">@color/eternal_tv_start_background</item>
+        <item name="android:statusBarColor">@color/eternal_tv_start_background</item>
+        <item name="android:navigationBarColor">@color/eternal_tv_start_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/eternal_tv_start_background</item>
+        <item name="android:windowSplashScreenIconBackgroundColor" tools:targetApi="31">@color/eternal_tv_start_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimationDuration" tools:targetApi="31">0</item>
+    </style>
+</resources>

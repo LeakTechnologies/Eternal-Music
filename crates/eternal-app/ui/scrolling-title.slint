@@ -1,0 +1,51 @@
+// A continuous, leftward player-title loop. Natural text metrics decide
+// overflow; short titles retain the centered layout without an animation.
+export component ScrollingTitle inherits Rectangle {
+    in property <string> text;
+    in property <string> track-key;
+    in property <length> text-size: 11px;
+    in property <string> text-family;
+    in property <int> text-weight: 700;
+    in property <color> ink;
+    /// Left alignment is the player LCD's normal layout; centered remains the
+    /// default for other uses.
+    in property <TextHorizontalAlignment> alignment: TextHorizontalAlignment.center;
+    in property <length> loop-gap: 24px;
+    in property <duration> initial-hold: 2s;
+    private property <duration> started: 0ms;
+    private property <bool> overflowing: title.preferred-width > root.width + 0.5px;
+    private property <length> offset: root.overflowing ? mod(max(0ms, animation-tick() - root.started - root.initial-hold) / 1ms * 0.014, (title.preferred-width + root.loop-gap) / 1px) * 1px : 0px;
+    clip: true; background: transparent;
+    min-width: 0px; preferred-width: 0px; horizontal-stretch: 1;
+    min-height: title.preferred-height;
+    preferred-height: title.preferred-height;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    function restart() { root.started = animation-tick(); }
+    init => { root.restart(); }
+    changed text => { root.restart(); }
+    changed track-key => { root.restart(); }
+    changed width => { root.restart(); }
+    changed text-size => { root.restart(); }
+    changed text-family => { root.restart(); }
+    changed text-weight => { root.restart(); }
+    title := Text {
+        text: root.text;
+        x: root.overflowing ? -root.offset : (root.alignment == TextHorizontalAlignment.left ? 0px : (root.width - self.preferred-width) / 2);
+        width: self.preferred-width; height: parent.height;
+        font-size: root.text-size; font-family: root.text-family;
+        font-weight: root.text-weight; color: root.ink;
+        vertical-alignment: center; wrap: no-wrap;
+        accessible-role: none;
+    }
+    if root.overflowing: Text {
+        text: root.text;
+        x: title.x + title.preferred-width + root.loop-gap;
+        width: title.preferred-width; height: parent.height;
+        font-size: root.text-size; font-family: root.text-family;
+        font-weight: root.text-weight; color: root.ink;
+        vertical-alignment: center; wrap: no-wrap;
+        accessible-role: none;
+    }
+}

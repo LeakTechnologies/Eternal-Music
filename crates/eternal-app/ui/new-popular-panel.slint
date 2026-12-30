@@ -1,0 +1,131 @@
+// Compact New & Popular block above the desktop sidebar source list.
+//
+// The timed highlight is only one new release near the top; the rest of the
+// block stays anchored to the albums this library actually plays.
+import { Tokens } from "theme.slint";
+
+export struct NewPopularRow {
+    title: string,
+    detail: string,
+}
+
+export component NewPopularPanel inherits Rectangle {
+    in property <bool> has-highlight: false;
+    in property <string> highlight-title: "";
+    in property <string> highlight-artist: "";
+    in property <string> highlight-timer: "";
+    in property <image> highlight-cover;
+    in property <bool> has-highlight-cover: false;
+    in property <[NewPopularRow]> popular-rows;
+    callback highlight-clicked();
+    callback popular-clicked(int);
+
+    background: Tokens.sidebar;
+    height: body.preferred-height + 1px;
+
+    body := VerticalLayout {
+        padding-top: 7px;
+        padding-bottom: 7px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+
+        Text {
+            text: "NEW & POPULAR";
+            color: Tokens.caption-ink;
+            font-size: 9px;
+            font-weight: Tokens.font-weight-medium;
+            letter-spacing: 0.6px;
+        }
+
+        if root.has-highlight: Rectangle {
+            height: 54px;
+            border-radius: 5px;
+            background: Tokens.sidebar-selection;
+            clip: true;
+            HorizontalLayout {
+                padding: 6px;
+                spacing: 7px;
+                Rectangle {
+                    width: 42px;
+                    height: 42px;
+                    border-radius: 4px;
+                    background: Tokens.canvas;
+                    clip: true;
+                    if root.has-highlight-cover: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: root.highlight-cover;
+                        image-fit: cover;
+                    }
+                }
+                VerticalLayout {
+                    spacing: 1px;
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: root.highlight-title;
+                        color: Tokens.ink;
+                        font-size: 11px;
+                        font-weight: Tokens.font-weight-medium;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.highlight-artist;
+                        color: Tokens.secondary-ink;
+                        font-size: 10px;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.highlight-timer;
+                        color: Tokens.accent;
+                        font-size: 9px;
+                        font-weight: Tokens.font-weight-medium;
+                        overflow: elide;
+                    }
+                }
+            }
+            TouchArea {
+                accessible-role: button;
+                accessible-label: root.highlight-title + ", " + root.highlight-artist;
+                accessible-action-default => { root.highlight-clicked(); }
+                clicked => { root.highlight-clicked(); }
+            }
+        }
+
+        if root.popular-rows.length > 0: Text {
+            text: "Popular";
+            color: Tokens.secondary-ink;
+            font-size: 10px;
+            font-weight: Tokens.font-weight-medium;
+        }
+        for row[index] in root.popular-rows: Rectangle {
+            height: 24px;
+            border-radius: 4px;
+            VerticalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                alignment: center;
+                spacing: 0px;
+                Text {
+                    text: row.title;
+                    color: Tokens.ink;
+                    font-size: 10px;
+                    overflow: elide;
+                }
+                Text {
+                    text: row.detail;
+                    color: Tokens.muted-ink;
+                    font-size: 9px;
+                    overflow: elide;
+                }
+            }
+            TouchArea {
+                accessible-role: button;
+                accessible-label: row.title + ", " + row.detail;
+                accessible-action-default => { root.popular-clicked(index); }
+                clicked => { root.popular-clicked(index); }
+            }
+        }
+    }
+}

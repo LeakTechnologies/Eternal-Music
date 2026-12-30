@@ -1,0 +1,241 @@
+import { Palette } from "std-widgets.slint";
+import { Tokens } from "theme.slint";
+import "../assets/fonts/Roboto-Regular.ttf";
+import "../assets/fonts/Roboto-Bold.ttf";
+import "../assets/fonts/Michroma-Regular.ttf";
+
+// The transparent chevron, drawn from the same three-tone source as the phone
+// and TV marks. Match the TV mapping: the main structure uses the theme
+// background, the lower chevron uses the theme accent, and the highlight uses
+// the theme ink.
+component ThemedEternalChevron inherits Rectangle {
+    in property <color> main: #ffffff;
+    in property <color> accent: #03a89a;
+    in property <color> highlight: #ffffff;
+    accessible-role: image;
+    accessible-label: "Eternal";
+
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 1080;
+        viewbox-height: 1080;
+        commands: "M364.71 488.758 L364.71 195.809 L714.658 302.799 L714.658 422.099 L484.01 351.583 L484.01 470.884 L617.45 511.68 L520.831 541.791 L364.71 494.06 Z";
+        fill: root.highlight;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 1080;
+        viewbox-height: 1080;
+        commands: "M320.525 606.871 L320.525 122.753 L364.71 136.261 L714.658 243.251 L758.843 256.76 L758.843 472.864 L758.843 823.239 L320.525 957.247 Z M364.71 195.809 L364.71 488.758 L364.71 494.06 L520.831 541.791 L617.45 511.68 L484.01 470.884 L484.01 351.583 L714.658 422.099 L714.658 302.799 Z M617.45 522.012 L364.71 599.283 L364.71 604.585 L364.71 897.534 L714.658 790.544 L714.658 671.243 L484.01 741.76 L484.01 622.459 L617.45 581.662 Z";
+        fill: root.main;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 1080;
+        viewbox-height: 1080;
+        commands: "M364.71 599.283 L617.45 522.012 L617.45 581.662 L484.01 622.459 L484.01 741.76 L714.658 671.243 L714.658 790.544 L364.71 897.534 L364.71 604.585 Z";
+        fill: root.accent;
+    }
+}
+
+export component AboutWindow inherits Window {
+    init => {
+        Tokens.theme-id = root.theme-choice;
+        Palette.color-scheme = Tokens.widget-scheme;
+    }
+    title: "About Eternal";
+    icon: @image-url("../../../assets/branding/marks/eternal-256.png");
+    in property <string> version;
+    in property <string> commit;
+    in property <string> build-date;
+    in property <string> build-label;
+    in property <string> theme-choice: "millennium";
+    in property <[color]> theme-colors: [];
+    in property <string> interface-font: "Roboto";
+    in property <float> text-scale: 1.0;
+    in property <bool> dark: false;
+    default-font-family: root.interface-font;
+    default-font-size: 13px * root.text-scale;
+    background: Tokens.canvas;
+    preferred-width: 560px * root.text-scale;
+    preferred-height: 430px * root.text-scale;
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
+    min-height: self.preferred-height;
+    max-height: self.preferred-height;
+    callback closed();
+
+    changed theme-choice => {
+        Tokens.theme-id = root.theme-choice;
+        Palette.color-scheme = Tokens.widget-scheme;
+    }
+
+    changed theme-colors => {
+        // Keep this order in sync with app-window.slint's theme-colors binding.
+        if (root.theme-colors.length >= 36) {
+            Tokens.chrome = root.theme-colors[0];
+            Tokens.sidebar = root.theme-colors[1];
+            Tokens.ink = root.theme-colors[2];
+            Tokens.divider = root.theme-colors[3];
+            Tokens.canvas = root.theme-colors[4];
+            Tokens.chrome-top = root.theme-colors[5];
+            Tokens.player-bar-top = root.theme-colors[6];
+            Tokens.player-bar-bottom = root.theme-colors[7];
+            Tokens.navigation = root.theme-colors[8];
+            Tokens.lcd-top = root.theme-colors[9];
+            Tokens.lcd-bottom = root.theme-colors[10];
+            Tokens.lcd-border = root.theme-colors[11];
+            Tokens.lcd-wordmark = root.theme-colors[12];
+            Tokens.lcd-wordmark-highlight = root.theme-colors[13];
+            Tokens.secondary-ink = root.theme-colors[14];
+            Tokens.muted-ink = root.theme-colors[15];
+            Tokens.caution-background = root.theme-colors[16];
+            Tokens.caution-hover = root.theme-colors[17];
+            Tokens.caution-pressed = root.theme-colors[18];
+            Tokens.caution-border = root.theme-colors[19];
+            Tokens.caution-ink = root.theme-colors[20];
+            Tokens.disabled-ink = root.theme-colors[21];
+            Tokens.caption-ink = root.theme-colors[22];
+            Tokens.status = root.theme-colors[23];
+            Tokens.status-ink = root.theme-colors[24];
+            Tokens.accent = root.theme-colors[25];
+            Tokens.accent-ink = root.theme-colors[26];
+            Tokens.success-ink = root.theme-colors[27];
+            Tokens.danger-ink = root.theme-colors[28];
+            Tokens.selection = root.theme-colors[29];
+            Tokens.selection-ink = root.theme-colors[30];
+            Tokens.stripe = root.theme-colors[31];
+            Tokens.sidebar-selection = root.theme-colors[32];
+            Tokens.tooltip-background = root.theme-colors[33];
+            Tokens.tooltip-border = root.theme-colors[34];
+            Tokens.tooltip-ink = root.theme-colors[35];
+        }
+    }
+
+    changed dark => {
+        Tokens.widget-scheme = root.dark ? ColorScheme.dark : ColorScheme.light;
+        Palette.color-scheme = Tokens.widget-scheme;
+    }
+
+    FocusScope {
+        width: parent.width;
+        height: parent.height;
+        init => self.focus();
+        key-pressed(event) => {
+            if (event.text == Key.Escape || event.text == Key.Return) {
+                root.closed();
+                return accept;
+            }
+            return reject;
+        }
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Tokens.canvas;
+
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: 560;
+            viewbox-height: 430;
+            // The diagonal passes through the logo's centre: logo x=55..205,
+            // y=104..354, so the midpoint is (130, 229). Keep this line through
+            // that point when the mark or panel geometry changes.
+            commands: "M 0 0 L 560 0 L 560 146 L 0 254 Z";
+            fill: Tokens.accent;
+        }
+
+        ThemedEternalChevron {
+            x: 55px * root.text-scale;
+            y: 154px * root.text-scale;
+            width: 150px * root.text-scale;
+            height: 150px * root.text-scale;
+            main: Tokens.canvas;
+            highlight: Tokens.ink;
+            accent: Tokens.accent;
+        }
+
+        Text {
+            x: 232px * root.text-scale;
+            y: 72px * root.text-scale;
+            width: parent.width - self.x - 30px * root.text-scale;
+            text: "ETERNAL";
+            color: Tokens.accent-ink;
+            font-family: Tokens.lcd-wordmark-family;
+            font-size: 42px * root.text-scale;
+            letter-spacing: 4px * root.text-scale;
+            vertical-alignment: center;
+        }
+        Text {
+            x: 234px * root.text-scale;
+            y: 126px * root.text-scale;
+            text: "Version " + root.version;
+            color: Tokens.accent-ink;
+            opacity: 0.88;
+            font-size: 17px * root.text-scale;
+        }
+
+        Text {
+            x: 232px * root.text-scale;
+            y: 244px * root.text-scale;
+            width: parent.width - self.x - 30px * root.text-scale;
+            text: root.commit + "   |   " + root.build-date;
+            color: Tokens.ink;
+            font-size: 15px * root.text-scale;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            x: 232px * root.text-scale;
+            y: 276px * root.text-scale;
+            text: root.build-label;
+            color: Tokens.secondary-ink;
+            font-size: 15px * root.text-scale;
+        }
+
+        Image {
+            x: 55px * root.text-scale;
+            y: 326px * root.text-scale;
+            width: 100px * root.text-scale;
+            height: 42px * root.text-scale;
+            source: @image-url("../../../assets/branding/leak-technologies.png");
+            image-fit: contain;
+            accessible-label: "Leak Technologies";
+        }
+        Text {
+            x: 34px * root.text-scale;
+            y: 382px * root.text-scale;
+            text: "\u{00a9} 2026 Leak Technologies";
+            color: Tokens.muted-ink;
+            font-size: 12px * root.text-scale;
+        }
+
+        Rectangle {
+            x: parent.width - self.width - 34px * root.text-scale;
+            y: parent.height - self.height - 30px * root.text-scale;
+            width: 108px * root.text-scale;
+            height: 44px * root.text-scale;
+            border-radius: 5px * root.text-scale;
+            background: Tokens.accent;
+            accessible-role: button;
+            accessible-label: "OK";
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "OK";
+                color: Tokens.accent-ink;
+                font-size: 17px * root.text-scale;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                clicked => { root.closed(); }
+            }
+        }
+    }
+    }
+}

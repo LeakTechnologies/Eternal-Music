@@ -1,0 +1,223 @@
+import { Tokens } from "theme.slint";
+import { PlayerModeIcon } from "player-mode-icon.slint";
+import { TransportGlyph } from "transport-button.slint";
+
+
+/// One quarter of the collage. Two layers crossfade between the outgoing and
+/// incoming covers while the rotation queue itself remains unchanged.
+component HeroTile inherits Rectangle {
+    in property <image> current-cover;
+    in property <image> previous-cover;
+    in property <bool> has-current: false;
+    in property <bool> has-previous: false;
+    in property <bool> alternate: false;
+    in property <bool> reduce-motion: false;
+    background: transparent;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.alternate ? root.current-cover : root.previous-cover;
+        visible: root.alternate ? root.has-current : root.has-previous;
+        image-fit: cover;
+        opacity: root.alternate ? 1 : 0;
+        animate opacity {
+            duration: root.reduce-motion ? 0ms : 260ms;
+            easing: ease-out;
+        }
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.alternate ? root.previous-cover : root.current-cover;
+        visible: root.alternate ? root.has-previous : root.has-current;
+        image-fit: cover;
+        opacity: root.alternate ? 0 : 1;
+        animate opacity {
+            duration: root.reduce-motion ? 0ms : 260ms;
+            easing: ease-out;
+        }
+    }
+}
+
+/// A compact playlist action. Play uses the established accent fill; Shuffle
+/// is an outline action so the two never compete for attention.
+component PlaylistAction inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    callback clicked();
+
+    width: root.primary ? 82px : 94px;
+    height: 28px;
+    border-radius: 14px;
+    background: root.primary
+        ? (touch.has-hover ? Tokens.selection : Tokens.accent)
+        : (touch.has-hover ? Tokens.sidebar-selection : transparent);
+    border-width: root.primary ? 0px : 1px;
+    border-color: Tokens.divider;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    if root.primary: TransportGlyph {
+        kind: "play";
+        ink: touch.has-hover ? Tokens.selection-ink : Tokens.accent-ink;
+        x: root.primary ? 11px : 13px;
+        y: (parent.height - self.height) / 2;
+    }
+    if !root.primary: PlayerModeIcon {
+        kind: "shuffle";
+        ink: Tokens.ink;
+        x: 13px;
+        y: (parent.height - self.height) / 2;
+    }
+    Text {
+        x: 34px;
+        width: parent.width - 40px;
+        height: parent.height;
+        text: root.label;
+        color: root.primary
+            ? (touch.has-hover ? Tokens.selection-ink : Tokens.accent-ink)
+            : Tokens.ink;
+        font-size: Tokens.body-font-size;
+        font-weight: Tokens.font-weight-medium;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component PlaylistHero inherits Rectangle {
+    in property <bool> visible-hero: false;
+    in property <string> title;
+    in property <string> meta;
+    in property <image> cover-0;
+    in property <image> cover-1;
+    in property <image> cover-2;
+    in property <image> cover-3;
+    in property <image> previous-cover-0;
+    in property <image> previous-cover-1;
+    in property <image> previous-cover-2;
+    in property <image> previous-cover-3;
+    in property <bool> has-cover-0: false;
+    in property <bool> has-cover-1: false;
+    in property <bool> has-cover-2: false;
+    in property <bool> has-cover-3: false;
+    in property <bool> has-previous-cover-0: false;
+    in property <bool> has-previous-cover-1: false;
+    in property <bool> has-previous-cover-2: false;
+    in property <bool> has-previous-cover-3: false;
+    in property <bool> alternate: false;
+    in property <bool> reduce-motion: false;
+    callback play();
+    callback shuffle();
+    /// Computed by the window from the content minimum below the sidebar. In
+    /// the stacked form the actions move below the identity row instead of
+    /// compressing the title.
+    in property <bool> stacked: false;
+
+    visible: root.visible-hero;
+
+    // 96?112 px artwork, with the smaller size reserved for the stacked form.
+    private property <length> artwork-size: root.stacked ? 96px : 104px;
+    height: root.visible-hero ? (root.stacked ? 160px : 128px) : 0px;
+    background: transparent;
+
+    VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            height: root.artwork-size;
+            spacing: 16px;
+            alignment: start;
+
+            // Four covers form one collage. The rotation queue replaces one
+            // tile at a time; this composition only controls its size.
+            Rectangle {
+                width: root.artwork-size;
+                height: root.artwork-size;
+                border-radius: 6px;
+                clip: true;
+                background: Tokens.sidebar-selection;
+                HeroTile {
+                    x: 0; y: 0; width: parent.width / 2; height: parent.height / 2;
+                    current-cover: root.cover-0; previous-cover: root.previous-cover-0;
+                    has-current: root.has-cover-0; has-previous: root.has-previous-cover-0;
+                    alternate: root.alternate; reduce-motion: root.reduce-motion;
+                }
+                HeroTile {
+                    x: parent.width / 2; y: 0; width: parent.width / 2; height: parent.height / 2;
+                    current-cover: root.cover-1; previous-cover: root.previous-cover-1;
+                    has-current: root.has-cover-1; has-previous: root.has-previous-cover-1;
+                    alternate: root.alternate; reduce-motion: root.reduce-motion;
+                }
+                HeroTile {
+                    x: 0; y: parent.height / 2; width: parent.width / 2; height: parent.height / 2;
+                    current-cover: root.cover-2; previous-cover: root.previous-cover-2;
+                    has-current: root.has-cover-2; has-previous: root.has-previous-cover-2;
+                    alternate: root.alternate; reduce-motion: root.reduce-motion;
+                }
+                HeroTile {
+                    x: parent.width / 2; y: parent.height / 2; width: parent.width / 2; height: parent.height / 2;
+                    current-cover: root.cover-3; previous-cover: root.previous-cover-3;
+                    has-current: root.has-cover-3; has-previous: root.has-previous-cover-3;
+                    alternate: root.alternate; reduce-motion: root.reduce-motion;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: root.title;
+                    color: Tokens.ink;
+                    font-size: 24px;
+                    font-weight: Tokens.font-weight-medium;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.meta;
+                    color: Tokens.muted-ink;
+                    font-size: Tokens.body-font-size;
+                    overflow: elide;
+                }
+                if !root.stacked: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    PlaylistAction {
+                        label: "Play";
+                        primary: true;
+                        clicked => { root.play(); }
+                    }
+                    PlaylistAction {
+                        label: "Shuffle";
+                        clicked => { root.shuffle(); }
+                    }
+                }
+            }
+        }
+
+        if root.stacked: HorizontalLayout {
+            height: 28px;
+            alignment: end;
+            spacing: 8px;
+            PlaylistAction {
+                label: "Play";
+                primary: true;
+                clicked => { root.play(); }
+            }
+            PlaylistAction {
+                label: "Shuffle";
+                clicked => { root.shuffle(); }
+            }
+        }
+    }
+}

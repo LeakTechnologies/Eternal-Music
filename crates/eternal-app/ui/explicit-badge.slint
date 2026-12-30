@@ -1,0 +1,31 @@
+// Material "explicit" marker for recordings classified as explicit lyrics.
+// The rounded square and the E follow the supplied Material icon geometry.
+import { Tokens } from "theme.slint";
+
+export component ExplicitBadge inherits Rectangle {
+    in property <color> ink: Tokens.muted-ink;
+    width: 14px;
+    height: 14px;
+    background: transparent;
+
+    Rectangle {
+        x: 0.5px;
+        y: 0.5px;
+        width: 13px;
+        height: 13px;
+        border-width: 1px;
+        border-color: root.ink;
+        border-radius: 2px;
+        background: transparent;
+    }
+    Path {
+        x: 0.5px;
+        y: 0.5px;
+        width: 13px;
+        height: 13px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 9 7 L 15 7 L 15 9 L 11 9 L 11 11 L 15 11 L 15 13 L 11 13 L 11 15 L 15 15 L 15 17 L 9 17 Z";
+        fill: root.ink;
+    }
+}

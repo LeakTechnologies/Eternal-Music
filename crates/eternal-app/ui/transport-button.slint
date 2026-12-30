@@ -1,0 +1,128 @@
+// The transport controls as icons rather than words.
+//
+// The glyphs are drawn as paths instead of bitmaps: there are no transport
+// image assets in the repository, and a path stays sharp at any display scale
+// and picks up the theme's ink colour, including the dimmed tone for a disabled
+// control. The shapes are the conventional ones the original uses - a single
+// triangle for play, two bars for pause, and two triangles for previous and
+// next.
+import { Tokens } from "theme.slint";
+
+export component TransportGlyph inherits Rectangle {
+    in property <string> kind: "play";
+    in property <brush> ink: Tokens.ink;
+
+    width: 20px;
+    height: 16px;
+    background: transparent;
+
+    // The play triangle and the pause group share the same 12 px footprint,
+    // centred inside the 20 px glyph box. Without the explicit x/width the
+    // path stretches to the full 20 px box and no longer matches pause.
+    if root.kind == "play": Path {
+        x: 4px;
+        width: 12px;
+        height: 16px;
+        viewbox-width: 12;
+        viewbox-height: 16;
+        commands: "M 0 0 L 12 8 L 0 16 Z";
+        fill: root.ink;
+    }
+    // Two 4 px bars with a 4 px gap occupy 12 px, matching the play
+    // triangle's viewbox. Centre that 12 px group inside the 20 px glyph
+    // box; the bars themselves are not 20 px wide.
+    if root.kind == "pause": Path {
+        x: 4px;
+        width: 12px;
+        height: 16px;
+        viewbox-width: 12;
+        viewbox-height: 16;
+        commands: "M 0 0 L 4 0 L 4 16 L 0 16 Z M 8 0 L 12 0 L 12 16 L 8 16 Z";
+        fill: root.ink;
+    }
+    if root.kind == "previous": Path {
+        viewbox-width: 20;
+        viewbox-height: 16;
+        commands: "M 9 0 L 0 8 L 9 16 Z";
+        fill: root.ink;
+    }
+    if root.kind == "previous": Path {
+        viewbox-width: 20;
+        viewbox-height: 16;
+        commands: "M 20 0 L 11 8 L 20 16 Z";
+        fill: root.ink;
+    }
+    if root.kind == "next": Path {
+        viewbox-width: 20;
+        viewbox-height: 16;
+        commands: "M 0 0 L 9 8 L 0 16 Z";
+        fill: root.ink;
+    }
+    if root.kind == "next": Path {
+        viewbox-width: 20;
+        viewbox-height: 16;
+        commands: "M 11 0 L 20 8 L 11 16 Z";
+        fill: root.ink;
+    }
+}
+
+/// The primary transport action. It keeps the pill identity established by
+/// the mobile and TV full players while using desktop dimensions.
+export component TransportPill inherits Rectangle {
+    in property <bool> playing: false;
+    in property <bool> enabled: true;
+    in property <color> accent: Tokens.accent;
+    in property <color> ink: Tokens.accent-ink;
+    callback clicked();
+
+    width: 56px;
+    height: 28px;
+    border-radius: 14px;
+    background: root.accent;
+    opacity: root.enabled ? 1.0 : 0.5;
+    accessible-role: button;
+    accessible-label: root.playing ? "Pause" : "Play";
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    TransportGlyph {
+        kind: root.playing ? "pause" : "play";
+        ink: root.ink;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+export component TransportButton inherits Rectangle {
+    in property <string> glyph: "play";
+    in property <bool> enabled: true;
+    callback clicked();
+
+    // Measured from the original: a transport glyph is about 40 physical px
+    // wide at 150%, which is 27 logical.
+    width: 27px;
+    height: 24px;
+    border-radius: 4px;
+    background: touch.has-hover && root.enabled ? Tokens.chrome : transparent;
+    accessible-role: button;
+    accessible-label: root.glyph;
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    TransportGlyph {
+        kind: root.glyph;
+        ink: root.enabled ? Tokens.ink : Tokens.muted-ink;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
