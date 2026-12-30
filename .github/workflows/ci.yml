@@ -45,9 +45,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
       - name: Install the Android SDK build tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 2 -type f -name sdkmanager | head -n1)"
+          if [ -z "$SDKMANAGER" ]; then echo "::error::sdkmanager not found under $SDK_ROOT"; exit 1; fi
+          if [ -z "${ANDROID_HOME:-}" ]; then echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"; fi
+          if [ -z "${ANDROID_SDK_ROOT:-}" ]; then echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
       - name: Check Android text encoding
         shell: pwsh
         run: ./android/scripts/check-text-encoding.ps1
