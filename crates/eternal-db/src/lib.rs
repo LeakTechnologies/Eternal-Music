@@ -1407,16 +1407,23 @@ CREATE INDEX IF NOT EXISTS year_review_year ON year_review_snapshots(year);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::{
+        sync::atomic::{AtomicU64, Ordering},
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
     fn temp_paths() -> StorePaths {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        StorePaths::under(
-            &std::env::temp_dir().join(format!("eternal-db-{}-{stamp}", std::process::id())),
-        )
+        let sequence = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+        StorePaths::under(&std::env::temp_dir().join(format!(
+            "eternal-db-{}-{stamp}-{sequence}",
+            std::process::id()
+        )))
     }
 
     fn event(id: &str) -> ListenEvent {
