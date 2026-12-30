@@ -21,7 +21,7 @@ serializationJson = "1.8.0"
 playServicesWearable = "19.0.0"
 
 [libraries]
-androidx-palette = { module = "androidx.palette:palette-ktx", version = "1.0.0" }
+androidx-palette = { module = "androidx.palette:palette-ktx", version = "1.1.0" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
