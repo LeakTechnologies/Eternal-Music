@@ -145,7 +145,8 @@ impl LibraryStore {
         let persistent_id = library
             .library_persistent_id
             .map(|value| {
-                i64::try_from(value).context("library persistent ID exceeds the SQLite integer range")
+                i64::try_from(value)
+                    .context("library persistent ID exceeds the SQLite integer range")
             })
             .transpose()?;
         tx.execute(
@@ -254,12 +255,11 @@ impl LibraryStore {
                 ))
             },
         )?;
-        library.revision = u64::try_from(revision)
-            .context("stored library revision is negative or invalid")?;
+        library.revision =
+            u64::try_from(revision).context("stored library revision is negative or invalid")?;
         library.library_persistent_id = persistent_id
             .map(|value| {
-                u64::try_from(value)
-                    .context("stored library persistent ID is negative or invalid")
+                u64::try_from(value).context("stored library persistent ID is negative or invalid")
             })
             .transpose()?;
         library.music_folder = music_folder;
