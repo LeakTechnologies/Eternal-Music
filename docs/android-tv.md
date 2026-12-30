@@ -158,9 +158,10 @@ their existing Back-to-search behaviour.
   real import dates rather than guessed release years.
 - Offline copies, downloads, phone gestures, and remote control of a
   phone or desktop.
-- Production signing and verified remote update installation. The Settings
-  update path exists; end-to-end host APK serving and reboot retention still need
-  hardware acceptance.
+- Production signing in CI and end-to-end signed-manifest update acceptance.
+  The Settings update path now uses the shared public release-manifest reader;
+  provisioning the production key and verifying an actual TV install and reboot
+  retention still need hardware acceptance.
 - TV-specific visual research or a TV Material dependency. The current shell uses
   standard Compose with explicit focus borders and large type.
 
@@ -233,8 +234,8 @@ validation of focus order, long lines, the rail and seek behavior is pending.
    square CD album frame, square missing-art fallback and the technical line.
 5. Verify shuffle, repeat, queue selection, seek, remote transport controls, host
    outage messaging, app relaunch and phone-app regression.
-6. Verify Settings updates in place and that pairing, font and display name
-   survive the update and a full reboot.
+6. Verify a signed release update installs in place with explicit confirmation
+   and that pairing, font and display name survive the update and a full reboot.
 
 Focus order, overscan, remote text entry and real TV codec behavior remain
 unverified until that run.

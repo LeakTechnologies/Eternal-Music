@@ -19,8 +19,10 @@ records retain exact provenance; the product docs lead with Eternal.
 
 ## Getting started
 
-On the configured Windows development machine, `./scripts/build.ps1 -Offline`
-builds the native preview. Add `-Check` for checks and tests, or `-Run` to launch.
+On Windows, `./scripts/build.ps1 -Offline` builds the native preview. Add
+`-Check` for checks and tests, or `-Run` to launch. The
+[desktop preview guide](docs/desktop-preview.md) lists toolchain and FFmpeg
+prerequisites.
 
 See the [desktop preview guide](docs/desktop-preview.md) for build instructions,
 supported features and known limitations. The current preview can write back to
@@ -41,8 +43,13 @@ connected client and a planned headless server migration; see
 - [Platform support](docs/platform-support.md)
 - [Linux/Fedora desktop plan](docs/linux-desktop.md)
 - [Family library and host migration](docs/family-library-and-host-migration.md)
-- [Pre-releases and installers](docs/releases.md)
+- [Releases and installers](docs/releases.md)
+- [Release channels and update plan](docs/update-channel-plan.md)
+- [Version history ledger](docs/version-history.md)
+- [Raspberry Pi headless-host evaluation](docs/raspberry-pi-host-plan.md)
 - [Security policy](SECURITY.md)
+- [Mobile compliance checks](docs/compliance.md)
+- [Contributing](CONTRIBUTING.md)
 - [Brand language](docs/brand-language.md)
 - [Product identity and documentation language](docs/product-identity.md)
 - [Versioning policy](docs/versioning.md)

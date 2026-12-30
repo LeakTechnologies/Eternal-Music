@@ -1,6 +1,6 @@
 # Fail before Android builds if UI sources contain malformed UTF-8 or common mojibake.
 $ErrorActionPreference = "Stop"
-$root = Join-Path $PSScriptRoot "..\app\src\main"
+$root = [System.IO.Path]::Combine($PSScriptRoot, '..', 'app', 'src', 'main')
 $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
 $markers = @([char]0x00C3, [char]0x00C2, [char]0xFFFD)
 $pair = [string][char]0x00E2 + [char]0x20AC

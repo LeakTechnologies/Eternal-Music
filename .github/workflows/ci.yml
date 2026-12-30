@@ -1,17 +1,10 @@
 # Continuous integration for Eternal.
 #
 # The jobs are ordered cheapest-and-most-useful first, and the ones that run by
-# default need no external dependency at all. That is deliberate: FFmpeg is
-# bring-your-own on a developer machine and `.cargo/config.toml` is git-ignored,
-# so a runner cannot discover it. Every check below that does not pass
-# `native-ffmpeg` therefore exercises the same source the decoder uses, minus the
-# decoder itself — which is where the fidelity-critical logic lives anyway:
-# the library model, smart playlists, import, and the movement rules.
-#
-# The `native` job is where FFmpeg is needed, and it is opt-in: it runs only when
-# the repository variable `ETERNAL_CI_NATIVE` is `true`. Without a pinned FFmpeg
-# it would fail for an environmental reason, and a red check that means "the
-# runner has no FFmpeg" trains everyone to ignore the badge.
+# default need no external dependency at all. FFmpeg is bring-your-own on a
+# developer machine and `.cargo/config.toml` is git-ignored, so a runner cannot
+# discover it. Every check below that does not pass `native-ffmpeg` therefore
+# exercises the same source the decoder uses, minus the decoder itself.
 name: CI
 
 on:
@@ -20,6 +13,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # A superseded run on the same branch has nothing to add.
 concurrency:
   group: ci-${{ github.ref }}
@@ -27,36 +23,84 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # Keep warnings visible but do not turn the accumulated preview-tree warnings
-  # into missing build/test coverage; clippy still runs every target.
 
 jobs:
-  # The guard this job exists for: a clean checkout of the commit must compile on
-  # its own. On 2026-10-23 six commits landed that referenced `disc.rs` and
-  # `media_import.rs` while both were untracked, so HEAD did not build anywhere
-  # except the working tree it was committed from. `cargo check` without any
-  # feature flags catches exactly that in under a minute, because the module
-  # resolver fails before the decoder is ever reached.
+  version-manifest:
+    name: version manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Validate versions manifest and ledger
+        shell: pwsh
+        run: ./scripts/check-version-manifest.ps1
+
+  android:
+    name: android checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      - name: Install the Android SDK build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Check Android text encoding
+        shell: pwsh
+        run: ./android/scripts/check-text-encoding.ps1
+      - name: Android unit tests
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest
+
+  compliance:
+    name: mobile compliance report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Greenlight v0.2.0
+        run: |
+          curl -fsSL -o /tmp/greenlight.tar.gz https://github.com/RevylAI/greenlight/releases/download/v0.2.0/greenlight_0.2.0_linux_amd64.tar.gz
+          echo "1e075a588a3b7968de903e53d904cabc983904dadb76906cb5aa149acf07dfff  /tmp/greenlight.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/greenlight
+          tar -xzf /tmp/greenlight.tar.gz -C /tmp/greenlight
+          echo "/tmp/greenlight" >> "$GITHUB_PATH"
+      - name: Scan repository for mobile store compliance
+        run: |
+          greenlight preflight . --format json --output greenlight-report.json
+          cat greenlight-report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: greenlight-report
+          path: greenlight-report.json
+          if-no-files-found: error
+
   checkout-builds:
     name: clean checkout builds
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Build the workspace as a fresh clone sees it
         run: cargo check --workspace --all-targets
 
-  # Formatting and linting, platform-agnostic, no native dependency.
   quality:
     name: format and lints
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Install Linux desktop build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -67,19 +111,18 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets
 
-  # The behaviour the fidelity work depends on. Runs on both hosts: the library
-  # model and the playlist rules must not quietly acquire a platform assumption.
   test:
     name: tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Install Linux desktop build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -87,28 +130,21 @@ jobs:
           sudo apt-get install -y pkg-config libfontconfig1-dev libasound2-dev libwayland-dev
       - name: Test the workspace without the decoder
         run: cargo test --workspace
-      # The Windows host is where the shell and recycle-bin bindings run; the
-      # audio device is never opened, because the player's tests use a null sink.
       - name: Windows-specific crates
         if: runner.os == 'Windows'
         run: cargo test -p eternal-windows
 
-  # Opt-in, because it needs FFmpeg.
-  #
-  # To enable: set the repository variable ETERNAL_CI_NATIVE to `true` and point
-  # FFMPEG_DIR at a pinned build. Nothing in this repository installs FFmpeg; the
-  # step below expects it to already exist, so that CI stays a checker rather than
-  # an installer.
   native:
     name: decoder and playback
     if: vars.ETERNAL_CI_NATIVE == 'true'
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Require FFmpeg
         shell: pwsh
         run: |

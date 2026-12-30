@@ -29,7 +29,7 @@ hardware and session facts:
 
 | Area | Baseline |
 |---|---|
-| Machine | Acer Aspire 3 budget laptop (2018) |
+| Machine | Budget x86_64 laptop (2018) |
 | CPU | AMD A9-9420, 2 cores / 2 threads, 1.4-3.0 GHz, x86_64 |
 | Memory | 7.2 GiB RAM; zram swap also configured |
 | Storage | 1 TB rotational SATA HDD; root and `/home` on the same partition |

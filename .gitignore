@@ -45,6 +45,7 @@ assets/mockup/
 
 # Local scratch and editor noise
 .cache/
+/greenlight-report.json
 *.log
 *.tmp
 *.bak

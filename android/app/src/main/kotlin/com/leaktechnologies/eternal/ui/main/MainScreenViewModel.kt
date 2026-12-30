@@ -1263,7 +1263,6 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private var restoreJob: Job? = null
   private var monitorJob: Job? = null
   private var networkRetryJob: Job? = null
-  private var lastAutoUpdateCheckAt = 0L
   private val connectivity = application.getSystemService(ConnectivityManager::class.java)
   private val networkCallback = object : ConnectivityManager.NetworkCallback() {
     override fun onAvailable(network: Network) {
@@ -1701,7 +1700,6 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
               startPendingDownloads()
             }
             failures = 0
-            autoCheckForUpdate(session.host, session.token)
           } catch (error: CancellationException) { throw error }
           catch (error: Exception) {
             if (_state.value == snapshot) {
@@ -1713,9 +1711,6 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                   else ClientUiState.NeedsPairing(session.host, "This desktop no longer recognizes this phone.")
                 _offlineNotice.value = "Desktop pairing is no longer valid. On-device files remain available; pair again in Settings."
               } else {
-                if (failures == 0 && snapshot is ClientUiState.Connected) {
-                  autoCheckForUpdate(snapshot.host, snapshot.token)
-                }
                 failures = (failures + 1).coerceAtMost(5)
                 _state.value = when (snapshot) {
                   is ClientUiState.Connected -> snapshot.copy(
@@ -1895,37 +1890,12 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
-  /**
-   * A first connection failure is the one point where an old phone build is a
-   * plausible cause. Probe the last known host's small version document once;
-   * a newer package is offered, while an unreachable host stays silent.
-   */
-  private fun autoCheckForUpdate(host: String, token: String) {
-    if (host.isBlank() || token.isBlank()) return
-    val now = System.currentTimeMillis()
-    if (now - lastAutoUpdateCheckAt < 60_000L) return
-    lastAutoUpdateCheckAt = now
-    viewModelScope.launch {
-      val result = withContext(Dispatchers.IO) {
-        updater.check(host, fallbackToDownload = false)
-      }
-      if (result is UpdateResult.Ready) _update.value = UpdateUiState.Ready(result.uri)
-    }
-  }
-
-  fun checkForUpdate(host: String) {
-    if (host.isBlank()) {
-      _update.value = UpdateUiState.Failed("Connect to a desktop first.")
-      return
-    }
-    val token = store.load()?.token.orEmpty()
-    if (token.isBlank()) {
-      _update.value = UpdateUiState.Failed("Pair with the desktop before checking for updates.")
-      return
-    }
+  /** Check the signed public release channel only on explicit user action. */
+  fun checkForUpdate() {
+    if (_update.value is UpdateUiState.Working) return
     _update.value = UpdateUiState.Working
     viewModelScope.launch {
-      when (val result = withContext(Dispatchers.IO) { updater.check(host) }) {
+      when (val result = withContext(Dispatchers.IO) { updater.check() }) {
         is UpdateResult.UpToDate -> _update.value = UpdateUiState.UpToDate
         is UpdateResult.Ready -> _update.value = UpdateUiState.Ready(result.uri)
         is UpdateResult.Failed -> _update.value = UpdateUiState.Failed(result.message)

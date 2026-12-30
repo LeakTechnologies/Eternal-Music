@@ -50,3 +50,27 @@ listening-history, artist-information and layout wording. Internal identifiers
 used for compatibility with saved preferences and recorded evidence are not
 user-facing. Historical compatibility names remain only where a format or file
 choice must be recognised by the user, and are described neutrally first.
+
+## Surface and interaction principles
+
+- **Clarity over ornament.** Use typographic hierarchy, spacing, grouping and
+  direct labels before decoration. A control should explain itself without a
+  permanent instruction paragraph.
+- **Restraint with materials.** Do not use frosted glass, decorative blur,
+  heavy shadows or transparency as a default surface treatment. Existing
+  artwork-driven backgrounds and the lava/frost system follow their recorded
+  owner decisions; they are not a reason to add glass effects to controls,
+  menus or dialogs.
+- **Motion is feedback.** Animation should orient the user, confirm a state
+  change or explain a transition. Avoid decorative motion that competes with
+  playback or slows routine actions.
+- **Platform-native behaviour.** Respect keyboard focus, D-pad navigation,
+  touch targets, system back/gesture expectations, accessibility labels and
+  text scaling. Windows, Linux, Android and TV should feel like the same
+  product without pretending to be another operating system's app.
+- **One coherent product.** Reuse the existing theme, type and component
+  language instead of importing a separate visual kit. New surfaces should
+  look like Eternal at a glance and remain legible at the smallest supported
+  size.
+- **No copied identity.** The principles above describe behaviour and
+  hierarchy, not another vendor's assets, icons, copy, controls or trade dress.

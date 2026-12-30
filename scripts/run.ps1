@@ -8,7 +8,7 @@
 #   scripts\run.ps1 -Release        # only consider release builds
 #   scripts\run.ps1 -Dev            # only consider development builds
 #   scripts\run.ps1 -Wait           # stay attached and report the exit code
-#   scripts\run.ps1 -Arguments "C:\path\library.xml"
+#   scripts\run.ps1 -Arguments "<library.xml>"
 #
 # The build itself lives in scripts\build.ps1; this script never compiles
 # anything, because running a stale binary is a decision the operator should make
@@ -126,11 +126,12 @@ try {
         Write-Warning 'No FFmpeg bin directory found; playback will be unavailable unless the DLLs are already staged.'
     }
 
-    # Let a paired phone fetch this checkout's latest debug package through the
-    # host's update endpoint. The version document is read from the Gradle
-    # source so the phone can compare before downloading the APK.
+    # Development-only host APK serving is off in normal builds. It requires
+    # both a binary compiled with the dev-host-updates feature and an explicit
+    # ETERNAL_DEV_HOST_UPDATES=1 runtime opt-in. Only then is local Gradle output
+    # advertised to a paired development phone.
     $apk = Join-Path $projectRoot 'android/app/build/outputs/apk/debug/app-debug.apk'
-    if (-not $env:ETERNAL_APK -and (Test-Path -LiteralPath $apk)) {
+    if ($env:ETERNAL_DEV_HOST_UPDATES -match '^(1|true|yes|on)$' -and -not $env:ETERNAL_APK -and (Test-Path -LiteralPath $apk)) {
         $env:ETERNAL_APK = $apk
         $gradle = Get-Content -LiteralPath (Join-Path $projectRoot 'android/app/build.gradle.kts') -Raw
         if (-not $env:ETERNAL_APK_VERSION_CODE -and $gradle -match '(?m)^\s*versionCode\s*=\s*(\d+)') {

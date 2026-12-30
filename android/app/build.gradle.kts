@@ -5,6 +5,16 @@ plugins {
 }
 
 val repoRoot = rootProject.projectDir.parentFile
+fun buildConfigString(value: String): String =
+  "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val updateManifestUrl = providers.gradleProperty("eternal.updateManifestUrl")
+  .orElse(providers.environmentVariable("ETERNAL_UPDATE_MANIFEST_URL"))
+  .orElse("https://github.com/LeakTechnologies/Eternal-Music/releases/latest/download/eternal.json")
+val updatePublicKeyHex = providers.gradleProperty("eternal.updatePublicKey")
+  .orElse(providers.environmentVariable("ETERNAL_UPDATE_PUBLIC_KEY"))
+  .orElse("")
+val releaseKeystorePath = providers.environmentVariable("ETERNAL_ANDROID_KEYSTORE_PATH")
+  .orNull?.takeIf { it.isNotBlank() }
 val bundledLicenseAssets = layout.buildDirectory.dir("generated/bundledLicenseAssets")
 val syncBundledLicenses = tasks.register<Sync>("syncBundledLicenses") {
   into(bundledLicenseAssets.map { it.dir("licenses") })
@@ -26,11 +36,34 @@ android {
     targetSdk = 36
     versionCode = 301
     versionName = "0.1.300"
+    buildConfigField("String", "UPDATE_MANIFEST_URL", buildConfigString(updateManifestUrl.get()))
+    buildConfigField("String", "UPDATE_PUBLIC_KEY_HEX", buildConfigString(updatePublicKeyHex.get()))
+  }
+
+  signingConfigs {
+    if (releaseKeystorePath != null) {
+      create("release") {
+        storeFile = file(releaseKeystorePath)
+        storePassword = providers.environmentVariable("ETERNAL_ANDROID_KEYSTORE_PASSWORD").orNull
+        keyAlias = providers.environmentVariable("ETERNAL_ANDROID_KEY_ALIAS").orNull
+        keyPassword = providers.environmentVariable("ETERNAL_ANDROID_KEY_PASSWORD").orNull
+      }
+    }
   }
 
   buildTypes {
     release {
       isMinifyEnabled = false
+      if (releaseKeystorePath == null &&
+        gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+      ) {
+        throw GradleException(
+          "Release signing requires ETERNAL_ANDROID_KEYSTORE_PATH, " +
+            "ETERNAL_ANDROID_KEYSTORE_PASSWORD, ETERNAL_ANDROID_KEY_ALIAS and " +
+            "ETERNAL_ANDROID_KEY_PASSWORD."
+        )
+      }
+      signingConfig = signingConfigs.findByName("release")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }

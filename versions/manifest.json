@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "updated": "2026-12-30",
+  "platforms": {
+    "android": {
+      "display": "Android phone and TV",
+      "version": "0.1.300",
+      "build": 301,
+      "status": "current",
+      "version_source": "android/app/build.gradle.kts",
+      "notes": "Android phone and TV share one APK track (OD-046)."
+    },
+    "windows": {
+      "display": "Windows desktop",
+      "version": "0.1.96",
+      "build": 96,
+      "status": "current",
+      "version_source": "crates/eternal-app/Cargo.toml",
+      "notes": "Installer and portable build share the Windows track."
+    },
+    "linux-rpm": {
+      "display": "Linux desktop (RPM)",
+      "version": null,
+      "build": null,
+      "status": "pending",
+      "version_source": null,
+      "notes": "Record the existing RPM baseline before the first Linux release; do not reset it to match another platform."
+    },
+    "macos": {
+      "display": "macOS desktop",
+      "version": null,
+      "build": null,
+      "status": "planned",
+      "version_source": null,
+      "notes": "No macOS build or package exists yet."
+    },
+    "android-wear": {
+      "display": "Android Wear",
+      "version": "0.1.0",
+      "build": 1,
+      "status": "development",
+      "version_source": "android/wear/build.gradle.kts",
+      "notes": "Development module; release scope is not yet committed."
+    }
+  }
+}

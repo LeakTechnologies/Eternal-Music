@@ -175,7 +175,7 @@ off, all, and one, with the active state reflected back from the phone session.
 - Kotlin + Jetpack Compose + Media3/ExoPlayer + Room + WorkManager + DataStore.
   This is the stable path for background playback, MediaSession, notifications,
   range seeking, resumable downloads and Android storage.
-- `compileSdk`/`targetSdk` 36 (the Pixel 8 Pro is Android 16/API 36); `minSdk` 26.
+- `compileSdk`/`targetSdk` 36 (the current test device is Android 16/API 36); `minSdk` 26.
 - Rust/Slint on Android remains possible later; it is not the fastest route to a
   stable media app, and the Rust authority stays on the host.
 
@@ -251,12 +251,12 @@ listen-event sync and iOS.
 
 Gates: JVM and instrumented tests, Compose UI tests, playback/download fault
 tests, process-death tests, StrictMode/LeakCanary, release build with R8, and
-measured cold start, stream start, seek and download throughput. The Pixel 8 Pro
-is the first physical device; iOS is later.
+measured cold start, stream start, seek and download throughput. A physical
+Android 16 device is the first test target; iOS is later.
 
 ## Environment validated 2026-10-25
 
-- Device: Pixel 8 Pro, Android 16, API 36, arm64-v8a. USB debugging
+- Device: Android 16, API 36, arm64-v8a physical test device. USB debugging
   authorized.
 - JDK 21 installed in the local development environment.
 - Android SDK installed at the local development location, with command-line
@@ -269,15 +269,15 @@ is the first physical device; iOS is later.
   the real project is `android/` here.
 - User environment changes are recorded in an ignored local backup.
 - No Android Studio and no emulator image; the CLI plus Gradle is sufficient for
-  builds, and the Pixel 8 Pro is the test device.
+  builds, and a physical Android 16 device is the test target.
 
 ### Emulator: not pursued
 
-The owner decided on 2026-10-25 not to change firmware settings for an emulator.
-`VirtualizationFirmwareEnabled` remains `No`; no BIOS change, Windows hypervisor
-feature or emulator image will be set up. The **Pixel 8 Pro is the physical test
-target** for the first app. An emulator can be revisited later if the decision
-changes; it is not a prerequisite for the current work.
+The project decided on 2026-10-25 not to change firmware settings for an
+emulator. Hardware virtualization remains disabled; no firmware change, Windows
+hypervisor feature or emulator image is set up. A physical Android 16 device is
+the test target for the first app. An emulator can be revisited later if the
+decision changes; it is not a prerequisite for the current work.
 
 ## Visual direction
 
@@ -354,12 +354,12 @@ sent to the desktop or any listening-history service, and clearing or forgetting
 a desktop does not rewrite the music library. The Releases & concerts panel
 remains an explicit unavailable-service placeholder.
 
-Physical check: Android 0.1.28 (29) was installed in place over 0.1.27 on the
-Pixel without clearing data. After a streamed track played for more than five
-seconds, Home showed Continue listening with that track; a cold restart restored
-the card along with the paired 97-song catalog. The earlier-track row and its
-queue starting point are present but were not exercised physically; the
-instrumented suite was not run on the personal phone.
+Physical check: Android 0.1.28 (29) was installed in place over 0.1.27 on a
+physical test device without clearing data. After a streamed track played for
+more than five seconds, Home showed Continue listening with that track; a cold
+restart restored the card along with the paired 97-song catalog. The
+earlier-track row and its queue starting point are present but were not
+exercised physically; the instrumented suite was not run on a personal phone.
 
 
 ## Test media and device transfer
@@ -368,14 +368,13 @@ instrumented suite was not run on the personal phone.
 everything except its README. A local test track is staged there for playback testing and is not part of the
 repository or the release.
 
-`android/scripts/push-test-library.ps1` copies audio files to
+Test audio can be copied to
 `/sdcard/Android/data/com.leaktechnologies.eternal/files/Music/`, which adb can
-write without a storage permission and the app owns. Use `-Serial` when both the
-Pixel and the Galaxy S25 Ultra are connected, and `-Install` to install the
-current debug APK in the same pass.
+write without a storage permission and the app owns. Use `adb -s <serial> push`
+for an attached test device and `adb install -r` for the current debug APK.
 
-For the S25 Ultra without a cable: enable Developer options -> Wireless
-debugging, pair with `adb pair <ip>:<port>`, then push/install over Wi-Fi.
+For a device without a cable: enable Developer options -> Wireless debugging,
+pair with `adb pair <ip>:<port>`, then push/install over Wi-Fi.
 Do not expect the wireless-debugging IP to remain reachable while Tailscale
 is active: the debugging endpoint is a Wi-Fi/LAN service, not a Tailscale
 service. Use USB for installs/logs, or disable Tailscale briefly while
@@ -387,9 +386,9 @@ is an explicit later decision, not part of the local-only default.
 
 ## Next slice
 
-1. The first full-player refinement pass and Pixel comparison are complete in
-   Android 0.1.17. Continue palette, non-square artwork and lyric-source work from
-   the internal visual review notes.
+1. The first full-player refinement pass and physical-device comparison are
+   complete in Android 0.1.17. Continue palette, non-square artwork and
+   lyric-source work from the internal visual review notes.
 2. Expand player/layout and playback lifecycle acceptance before more screens.
 3. Add verified offline downloads and storage controls. Keep source and delivered
    audio quality distinct, with no implied bit-perfect output claim.

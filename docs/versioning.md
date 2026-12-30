@@ -10,18 +10,22 @@ package to match another platform. RPM `Version` is the platform `versionName`
 and `Release` includes its monotonic build code so package ordering remains
 correct.
 
-A version manifest is the source of truth and a version-history ledger records
-every shipped change/fix: commit, affected platform(s), old -> new
+The version manifest at [`versions/manifest.json`](../versions/manifest.json)
+is the source of truth and [`docs/version-history.md`](version-history.md)
+records every shipped change/fix: commit, affected platform(s), old -> new
 version/code, scope and validation. Cross-platform desktop changes increment
 Windows, Linux and macOS together; platform-specific changes increment only
 that platform; documentation-only changes are recorded without pretending to be
 app builds. Platform-specific release tags are used; a combined release lists
 every included platform version and code. Generated metadata, About/CLI,
-installers/RPM packages and artifact names must match the manifest, and CI must
-reject decreases, mismatches or missing ledger entries.
+installers/RPM packages and artifact names must match the manifest, and CI
+rejects decreases, mismatches or missing ledger entries through
+[`scripts/check-version-manifest.ps1`](../scripts/check-version-manifest.ps1).
 
-The historical combined-tag convention below remains as historical context
-until the manifest/ledger migration lands; the new decision controls new work.
+Public releases use the stable/beta channel model in
+[the update channel plan](update-channel-plan.md): GitHub Releases is the sole
+public update source and each release publishes a signed `eternal.json`
+manifest with its artifacts.
 
 Eternal uses descriptive commits for individual changes and annotated Git tags for
 checked, runnable milestones. A commit is not automatically a release candidate.

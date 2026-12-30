@@ -24,8 +24,11 @@ data, and any proposed mitigation.
   IDs, not arbitrary filesystem paths.
 - Reports and diagnostics must never contain tokens, pairing codes, private
   addresses, personal paths or media metadata.
-- Supported builds are preview builds; signing and update channels are still
-  being finalized.
+- Supported builds are preview builds. Public stable updates are designed around
+  signed GitHub Releases manifests and production signing keys; until those
+  keys and the protected release environment are provisioned, update-channel
+  claims remain incomplete. Development host APK serving is not a public
+  update channel.
 
 This policy does not claim that the current preview is vulnerability-free. It
 sets the private-reporting path and the boundary for sanitized public issue

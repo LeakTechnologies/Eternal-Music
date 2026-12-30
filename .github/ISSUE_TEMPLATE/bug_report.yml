@@ -22,8 +22,12 @@ body:
       label: Platform
       options:
         - Windows desktop
-        - Android
-        - Both
+        - Linux desktop
+        - macOS desktop
+        - Android phone
+        - Android TV
+        - Android Wear
+        - Multiple platforms
         - Other
     validations:
       required: true

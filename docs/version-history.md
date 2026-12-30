@@ -1,0 +1,30 @@
+# Version history ledger
+
+This ledger records every shipped app change or fix that moves a platform
+version or build code. The manifest in `versions/manifest.json` is the source
+of truth; build files, generated metadata, package names and installer names
+must agree with it. Pure documentation changes are recorded as such and do not
+pretend to be app builds.
+
+Platforms are tracked separately per OD-046:
+
+- `android`: Android phone and TV share one APK version/build track.
+- `windows`: Windows desktop track (installer and portable build).
+- `linux-rpm`: Linux desktop RPM track; the existing package baseline must be
+  recorded before the first Linux release and must not be reset to match
+  Windows or Android.
+- `macos`: macOS desktop track; planned.
+- `android-wear`: Wear module track; release scope is not yet committed.
+
+For RPM, `Version` maps to the Linux `versionName` and `Release` includes the
+monotonic Linux build code so package ordering stays correct.
+
+## Records
+
+| Date | Commit | Platform | Previous | New | Scope | Validation |
+|---|---|---|---|---|---|---|
+| 2026-12-30 | `ce28b98` | android | baseline | `0.1.300` (301) | Public snapshot baseline for the shared phone/TV APK track. | Source baseline recorded; no new build produced by this record. |
+| 2026-12-30 | `ce28b98` | windows | baseline | `0.1.96` (96) | Public snapshot baseline for the Windows desktop track. | Source baseline recorded; no new build produced by this record. |
+| 2026-12-30 | `ce28b98` | android-wear | baseline | `0.1.0` (1) | Public snapshot baseline for the Wear development module. | Source baseline recorded; module is not yet released. |
+| 2026-12-30 | `ce28b98` | linux-rpm | pending | pending | No packaged RPM exists in the public tree yet; baseline remains to be recorded from the owner's existing package. | Not applicable until the baseline is supplied. |
+| 2026-12-30 | `ce28b98` | macos | planned | planned | macOS is a planned desktop target with no build or package. | Not applicable. |

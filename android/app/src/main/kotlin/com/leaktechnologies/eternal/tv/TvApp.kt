@@ -326,15 +326,6 @@ fun TvRoot(
     PerfAudit.mark("state-${state::class.simpleName}")
   }
 
-  LaunchedEffect(update) {
-    val ready = update as? UpdateUiState.Ready ?: return@LaunchedEffect
-    val intent = Intent(Intent.ACTION_VIEW)
-      .setDataAndType(ready.uri, "application/vnd.android.package-archive")
-      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    runCatching { context.startActivity(intent) }
-    viewModel.clearUpdate()
-  }
-
   DisposableEffect(context) {
     val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
     val future = MediaController.Builder(context, token).buildAsync()
@@ -492,6 +483,26 @@ fun TvRoot(
         }
       }
     }
+  }
+  val readyUpdate = update as? UpdateUiState.Ready
+  if (readyUpdate != null) {
+    AlertDialog(
+      onDismissRequest = { viewModel.clearUpdate() },
+      title = { Text("Update ready") },
+      text = { Text("The update was verified. Android will ask you to confirm installation.") },
+      confirmButton = {
+        TextButton(onClick = {
+          val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(readyUpdate.uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          runCatching { context.startActivity(intent) }
+          viewModel.clearUpdate()
+        }) { Text("Install") }
+      },
+      dismissButton = {
+        TextButton(onClick = { viewModel.clearUpdate() }) { Text("Cancel") }
+      },
+    )
   }
   }
   }
@@ -1230,7 +1241,7 @@ private fun TvLibraryScreen(
                 hiddenArtists = hiddenArtists,
                 onUnhideArtist = { artist -> viewModel.setArtistHidden(artist, false) },
                 update = update,
-                onUpdate = { viewModel.checkForUpdate(state.host) },
+                onUpdate = { viewModel.checkForUpdate() },
                 onBack = { detailStack = detailStack.dropLast(1) },
                 onReconnect = viewModel::retryRestore,
                 onPairAnother = viewModel::forget,

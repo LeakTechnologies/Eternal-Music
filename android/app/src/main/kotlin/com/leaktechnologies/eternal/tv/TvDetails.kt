@@ -1486,17 +1486,17 @@ internal fun TvSettingsScreen(
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TvSettingsActionButton(
           onClick = onUpdate,
-          enabled = state.connection == HostConnection.Online && update !is UpdateUiState.Working,
+          enabled = update !is UpdateUiState.Working,
         ) {
           Text(if (update is UpdateUiState.Working) "Checking…" else "Check for updates")
         }
         Text(
           when (update) {
-            UpdateUiState.Working -> "Downloading the host's current APK."
+            UpdateUiState.Working -> "Checking the signed release channel."
             UpdateUiState.UpToDate -> "Eternal is up to date."
-            is UpdateUiState.Ready -> "Opening the TV installer."
+            is UpdateUiState.Ready -> "Update ready to install."
             is UpdateUiState.Failed -> update.message
-            UpdateUiState.Idle -> "Updates are served by the paired desktop."
+            UpdateUiState.Idle -> "Updates come from the public release channel."
           },
           fontSize = 14.sp,
           color = if (update is UpdateUiState.Failed) MaterialTheme.colorScheme.error

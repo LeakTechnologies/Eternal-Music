@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$AppVersion,
     [string]$FfmpegDir = $env:FFMPEG_DIR,
     [string]$Iscc = '',
+    [string]$SigningThumbprint = '',
     [switch]$SkipInstaller
 )
 
@@ -10,6 +11,34 @@ $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
 $Dist = Join-Path $Repo 'dist'
 $AppDir = Join-Path $Dist 'Eternal'
+
+function Get-Signtool {
+    $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    foreach ($base in @(
+            (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'),
+            (Join-Path $env:ProgramFiles 'Windows Kits\10\bin'))) {
+        if (Test-Path -LiteralPath $base) {
+            $found = Get-ChildItem -LiteralPath $base -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match '\\x64\\' } |
+                Sort-Object FullName -Descending |
+                Select-Object -First 1
+            if ($found) { return $found.FullName }
+        }
+    }
+    throw 'signtool.exe was not found. Install the Windows SDK signing tools.'
+}
+
+function Sign-ReleaseFile([string]$Path) {
+    if (-not $SigningThumbprint) {
+        throw 'SigningThumbprint is required when signing is requested.'
+    }
+    $signtool = Get-Signtool
+    & $signtool sign /fd SHA256 /sha1 $SigningThumbprint /tr 'http://timestamp.digicert.com' /td SHA256 "$Path"
+    if ($LASTEXITCODE -ne 0) {
+        throw "signtool failed for $Path"
+    }
+}
 
 if (-not $FfmpegDir) {
     throw 'FfmpegDir (or FFMPEG_DIR) is required.'
@@ -32,6 +61,9 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $AppDir 'licenses') -Force | Out-Null
 
     Copy-Item (Join-Path $Repo 'target\release\eternal-app.exe') (Join-Path $AppDir 'Eternal.exe')
+    if ($SigningThumbprint) {
+        Sign-ReleaseFile (Join-Path $AppDir 'Eternal.exe')
+    }
     Copy-Item (Join-Path $FfmpegDir 'bin\*.dll') $AppDir
     $ffmpegLicense = Join-Path $FfmpegDir 'LICENSE.txt'
     if (-not (Test-Path -LiteralPath $ffmpegLicense)) {
@@ -75,6 +107,13 @@ try {
         & $Iscc "/DEternalVersion=$AppVersion" "/DEternalFullVersion=$Version" "/DSourceDir=$AppDir" $iss
         if ($LASTEXITCODE -ne 0) {
             throw 'Inno Setup failed.'
+        }
+        if ($SigningThumbprint) {
+            $installer = Join-Path $Dist "Eternal-$Version-windows-x64-setup.exe"
+            if (-not (Test-Path -LiteralPath $installer)) {
+                throw "Expected installer was not produced: $installer"
+            }
+            Sign-ReleaseFile $installer
         }
     }
 

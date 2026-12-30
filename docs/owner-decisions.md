@@ -366,7 +366,7 @@ including debug builds, so real-screen behaviour matches production while the
 ## OD-038 - Linux/Fedora baseline and older hardware
 
 The Fedora/GNOME desktop is developed and accepted first on the owner's budget
-laptop (Acer Aspire 3: dual-core AMD A9-9420, 7.2 GiB RAM, rotational HDD,
+laptop (dual-core AMD A9-9420, 7.2 GiB RAM, rotational HDD,
 Fedora 44 GNOME Wayland). Supporting hardware older than 2018 remains a goal
 where practical. Builds stay on the generic x86_64 target, avoid requiring
 native CPU features, and provide a reliable software-renderer fallback. The
@@ -505,8 +505,8 @@ devices, never as a generic "mobile" tag, and the same contract lets desktop
 clients report distinct network listens to a future family/headless host.
 
 Listening reports, scrobble/outbox context and device management surfaces show
-per-device attribution and counts (for example `Pixel 8 Pro · Android`,
-`Studio PC · Windows`, `Sage Laptop · Linux`, `Living Room TV · Android TV`).
+per-device attribution and counts (for example `Phone · Android`,
+`Studio PC · Windows`, `Laptop · Linux`, `Living Room TV · Android TV`).
 Device names stay on local/authenticated paths, are never placed in public
 exports/logs/URLs, and are not sent to external scrobble providers unless a
 provider requires a specific field. Regression tests must cover two mobile

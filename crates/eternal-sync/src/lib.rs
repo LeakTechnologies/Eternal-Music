@@ -43,6 +43,7 @@ const MAX_PAIR_BODY: usize = 16 * 1024;
 const MAX_CONTROL_BODY: usize = 64 * 1024;
 const MAX_PLAYLIST_BODY: usize = 1024 * 1024;
 const MAX_ARTIST_PORTRAIT_BODY: usize = 24 * 1024 * 1024;
+#[cfg(feature = "dev-host-updates")]
 const MAX_APK_BYTES: u64 = 256 * 1024 * 1024;
 const LRCLIB_DEFAULT_BASE_URL: &str = "https://lrclib.net";
 const LRCLIB_USER_AGENT: &str =
@@ -2205,7 +2206,9 @@ fn spawn_worker(
                             || path.starts_with("/api/v1/art/")
                             || path.starts_with("/api/v1/lyrics/")
                             || path.starts_with("/api/v1/credits/")
-                            || path == "/api/v1/app/android.apk"
+                            || (cfg!(feature = "dev-host-updates")
+                                && dev_host_updates_enabled()
+                                && path == "/api/v1/app/android.apk")
                             || path == "/api/v1/artist"
                             || path == "/api/v1/artist/portrait"
                             || path == "/api/v1/artist/backdrop";
@@ -3092,7 +3095,13 @@ fn handle_request(mut request: Request, state: &State, listener: SocketAddr) {
         );
         return;
     }
-    if path == "/api/v1/app/android.version" && method == Method::Get {
+    if path.starts_with("/api/v1/app/") && !dev_host_updates_enabled() {
+        respond_text(request, 404, "not found");
+        return;
+    }
+    #[cfg(feature = "dev-host-updates")]
+    if dev_host_updates_enabled() && path == "/api/v1/app/android.version" && method == Method::Get
+    {
         let apk = configured_apk();
         let apk_configured = apk.as_deref().is_some_and(|path| path.is_file());
         // Gradle writes the current package metadata beside the APK. Read it
@@ -3132,7 +3141,8 @@ fn handle_request(mut request: Request, state: &State, listener: SocketAddr) {
         respond_text(request, 401, "pair with the desktop first");
         return;
     }
-    if path == "/api/v1/app/android.apk" && method == Method::Get {
+    #[cfg(feature = "dev-host-updates")]
+    if dev_host_updates_enabled() && path == "/api/v1/app/android.apk" && method == Method::Get {
         // Resolve the package the same way the version endpoint does: the
         // explicit `ETERNAL_APK` override first, then the Gradle output in the
         // repository checkout. Requiring only the environment variable meant a
@@ -5522,6 +5532,24 @@ fn append_artist_relations(reply: &mut TrackCreditsReply, relations: &[serde_jso
 /// repository or its `target/debug` directory finds the current Gradle debug
 /// package without needing `run.ps1`, so a shortcut launch still offers phone
 /// updates.
+/// Development-only host update endpoints are compiled in only with the
+/// `dev-host-updates` feature and are still off unless this runtime flag is set.
+/// Public builds must never expose local APK discovery or serving.
+fn dev_host_updates_enabled() -> bool {
+    if !cfg!(feature = "dev-host-updates") {
+        return false;
+    }
+    std::env::var("ETERNAL_DEV_HOST_UPDATES")
+        .map(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        })
+        .unwrap_or(false)
+}
+
+#[cfg(feature = "dev-host-updates")]
 fn configured_apk() -> Option<std::path::PathBuf> {
     if let Some(path) = std::env::var_os("ETERNAL_APK").map(std::path::PathBuf::from) {
         if path.is_file() {
@@ -5541,6 +5569,7 @@ fn configured_apk() -> Option<std::path::PathBuf> {
     apk_from_roots(&roots, relative)
 }
 
+#[cfg(feature = "dev-host-updates")]
 fn apk_from_roots(roots: &[std::path::PathBuf], relative: &Path) -> Option<std::path::PathBuf> {
     roots
         .iter()
@@ -5548,6 +5577,7 @@ fn apk_from_roots(roots: &[std::path::PathBuf], relative: &Path) -> Option<std::
         .find(|path| path.is_file())
 }
 
+#[cfg(feature = "dev-host-updates")]
 fn gradle_apk_version(apk: &Path) -> Option<(u64, String)> {
     let metadata = apk.parent()?.join("output-metadata.json");
     let value: serde_json::Value = serde_json::from_slice(&std::fs::read(metadata).ok()?).ok()?;
@@ -9477,8 +9507,27 @@ mod tests {
         assert_eq!(response.status, 413);
     }
 
+    #[cfg(not(feature = "dev-host-updates"))]
     #[test]
-    fn apk_download_requires_authorization() {
+    fn dev_host_update_routes_are_not_available_in_production_builds() {
+        let server = SyncServer::start_with_devices(
+            "127.0.0.1",
+            0,
+            library(),
+            Some("123456".to_owned()),
+            None,
+        )
+        .unwrap();
+        for path in ["/api/v1/app/android.version", "/api/v1/app/android.apk"] {
+            let response = request(server.address(), "GET", path, &[], b"");
+            assert_eq!(response.status, 404, "{path}");
+        }
+    }
+
+    #[cfg(feature = "dev-host-updates")]
+    #[test]
+    fn dev_apk_download_requires_authorization_when_enabled() {
+        std::env::set_var("ETERNAL_DEV_HOST_UPDATES", "1");
         let server = SyncServer::start_with_devices(
             "127.0.0.1",
             0,
@@ -9489,6 +9538,7 @@ mod tests {
         .unwrap();
         let response = request(server.address(), "GET", "/api/v1/app/android.apk", &[], b"");
         assert_eq!(response.status, 401);
+        std::env::remove_var("ETERNAL_DEV_HOST_UPDATES");
     }
 
     #[test]
@@ -9965,6 +10015,7 @@ mod tests {
         assert!(reply.document.is_none());
     }
 
+    #[cfg(feature = "dev-host-updates")]
     #[test]
     fn gradle_metadata_supplies_the_current_apk_version() {
         let directory =
@@ -9982,6 +10033,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(directory);
     }
 
+    #[cfg(feature = "dev-host-updates")]
     #[test]
     fn configured_apk_finds_the_gradle_output_under_a_known_root() {
         let root = std::env::temp_dir().join(format!("eternal-apk-root-{}", std::process::id()));

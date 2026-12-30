@@ -79,8 +79,8 @@ not measure readiness for a fully supported multi-platform release.
 ## Linux implementation baseline (2026-12-30)
 
 The first Linux development and acceptance baseline is the owner's Fedora 44
-GNOME/Wayland budget laptop (Acer Aspire 3, dual-core AMD A9-9420, 7.2 GiB RAM,
-rotational HDD). Build prerequisites, performance checks, known non-Windows
+GNOME/Wayland budget laptop (dual-core AMD A9-9420, 7.2 GiB RAM, rotational
+HDD). Build prerequisites, performance checks, known non-Windows
 gaps and the acceptance checklist are recorded in
 [Linux/Fedora desktop](linux-desktop.md).
 

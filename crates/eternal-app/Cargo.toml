@@ -38,6 +38,7 @@ windows-sys = { version = "0.61", features = ["Win32_UI_Controls_Dialogs", "Win3
 [features]
 default = []
 native-ffmpeg = ["eternal-core/native-ffmpeg", "eternal-audio/native-ffmpeg"]
+dev-host-updates = ["eternal-sync/dev-host-updates"]
 
 [build-dependencies]
 slint-build = "=1.18.1"

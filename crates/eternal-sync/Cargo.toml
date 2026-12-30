@@ -6,14 +6,20 @@ rust-version.workspace = true
 license.workspace = true
 description = "Local-network sync host for the Eternal Android client"
 
+[features]
+default = []
+# Development-only host APK serving. Production/release builds must leave this
+# feature disabled; the routes also require ETERNAL_DEV_HOST_UPDATES=1 at runtime.
+dev-host-updates = []
+
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
 serde_json = "1"
 sha2 = "0.10"
-tiny_http = { version = "0.12", features = ["ssl-rustls"] }
+tiny_http = { version = "0.12.2", features = ["ssl-rustls"] }
 ureq = "2.12"
-rustls-pemfile = "0.2"
+rustls-pemfile = "2.2"
 rcgen = "0.13"
 getrandom = "0.3"
 eternal-core = { path = "../eternal-core" }

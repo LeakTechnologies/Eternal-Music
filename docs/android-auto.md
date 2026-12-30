@@ -10,7 +10,7 @@ forced-CAL debug overlay was removed after the 2026-11-17 real-car observation:
 the head unit showed a media session but no launchable Eternal app. Debug and
 release builds now retain both the legacy Media3 browse services and the Car
 App Library service for the next A/B comparison. The phone APK `0.1.105` is
-prepared for the S25 without clearing data. Real-car and Bluetooth-switch
+prepared for the test handset without clearing data. Real-car and Bluetooth-switch
 acceptance remains pending.
 
 ## Architecture
@@ -78,17 +78,17 @@ Eternal install and no second player:
 
 ## Verification observed
 
-Environment: Pixel 8 Pro (Android 16, SDK 36), Android Auto
+Environment: physical test phone (Android 16, SDK 36), Android Auto
 `18.0.664264-release` and Desktop Head Unit `2.0-windows`. Android Auto's
 developer setting **Unknown sources** was enabled for this development APK.
 
 - `:app:assembleDebug` succeeds with the Car App Library dependency.
 - The merged manifest contains the automotive metadata, the legacy service
   actions, and `AndroidAutoService` with the MEDIA category.
-- The Car App Library build was installed on the Pixel 8 Pro. The DHU started
+- The Car App Library build was installed on the physical test phone. The DHU started
   its head-unit server and connected, but remained on **Waiting for phone**;
   template browse and playback have not yet been accepted at runtime.
-- Real-car observation, 2026-11-17, S25 with Android `0.1.104` and the
+- Real-car observation, 2026-11-17, test handset with Android `0.1.104` and the
   forced-CAL debug overlay: Android Auto showed Eternal in its media surface,
   but selecting it produced the system toast **"Eternal opened on phone"** and
   no Car App Library grid. The media session was present; the templated car UI
@@ -120,7 +120,7 @@ developer setting **Unknown sources** was enabled for this development APK.
   provider above supplies artwork.
 - Local unit tests cover the artwork caller allowlist, width clamp and the
   `play:` container ids. Real-car re-acceptance is pending and needs a build
-  installed on the S25.
+  installed on the test handset.
 - Driving-state menu changes are a host restriction, not an app setting:
   Android Auto/`CarUxRestrictions` intentionally blocks some interaction while
   moving. Eternal must not try to defeat it; the browse tree is kept shallow

@@ -90,12 +90,12 @@ impl SyncTls {
 
 fn fingerprint_from_pem(certificate_pem: &[u8]) -> Result<String> {
     let mut reader = BufReader::new(certificate_pem);
-    let certificates =
-        rustls_pemfile::certs(&mut reader).context("reading the sync TLS certificate")?;
-    let certificate = certificates
-        .first()
+    let certificate = rustls_pemfile::certs(&mut reader)
+        .next()
+        .transpose()
+        .context("reading the sync TLS certificate")?
         .context("the sync TLS certificate file contains no certificate")?;
-    Ok(Sha256::digest(certificate)
+    Ok(Sha256::digest(certificate.as_ref())
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect())

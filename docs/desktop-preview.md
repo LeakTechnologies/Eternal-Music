@@ -10,7 +10,7 @@ From the repository, with its documented native FFmpeg development environment:
 
 ```powershell
 cargo build --locked -p eternal-app --features native-ffmpeg
-powershell -File scripts/stage-ffmpeg-dlls.ps1 -FfmpegBin C:\ffmpeg\bin
+powershell -File scripts/stage-ffmpeg-dlls.ps1 -FfmpegBin '<ffmpeg>\bin'
 .\target\debug\eternal-app.exe
 ```
 

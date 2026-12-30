@@ -6,7 +6,7 @@
 #
 # Usage:
 #   powershell -File scripts/stage-ffmpeg-dlls.ps1
-#   powershell -File scripts/stage-ffmpeg-dlls.ps1 -FfmpegBin 'D:\ffmpeg\bin'
+#   powershell -File scripts/stage-ffmpeg-dlls.ps1 -FfmpegBin '<ffmpeg>\bin'
 #
 # With no argument the script uses $env:FFMPEG_DIR\bin.
 

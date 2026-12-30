@@ -46,8 +46,12 @@ body:
       label: Primary platform
       options:
         - Windows desktop
-        - Android
-        - Shared protocol / both
+        - Linux desktop
+        - macOS desktop
+        - Android phone
+        - Android TV
+        - Android Wear
+        - Shared protocol / multiple platforms
         - Release / operations
         - Documentation
     validations:

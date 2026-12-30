@@ -440,14 +440,6 @@ fun MainScreen(
   val update by viewModel.update.collectAsStateWithLifecycle()
   val displayName by viewModel.displayName.collectAsStateWithLifecycle()
   val hiddenArtists by viewModel.hiddenArtists.collectAsStateWithLifecycle()
-  LaunchedEffect(update) {
-    val ready = update as? UpdateUiState.Ready ?: return@LaunchedEffect
-    val intent = Intent(Intent.ACTION_VIEW)
-      .setDataAndType(ready.uri, "application/vnd.android.package-archive")
-      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(intent)
-    viewModel.clearUpdate()
-  }
   var host by rememberSaveable { mutableStateOf(initialHost.ifBlank { viewModel.savedHost }) }
   var code by rememberSaveable { mutableStateOf(initialCode) }
   var autoAttempted by rememberSaveable { mutableStateOf(false) }
@@ -733,7 +725,7 @@ fun MainScreen(
       text = {
         Row(verticalAlignment = Alignment.CenterVertically) {
           CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-          Text("  Downloading the latest build...")
+          Text("  Checking the signed release channel...")
         }
       },
       confirmButton = { TextButton(onClick = { viewModel.clearUpdate() }) { Text("Cancel") } },
@@ -743,6 +735,23 @@ fun MainScreen(
       title = { Text("Update") },
       text = { Text("This is already the latest build.") },
       confirmButton = { TextButton(onClick = { viewModel.clearUpdate() }) { Text("OK") } },
+    )
+    is UpdateUiState.Ready -> AlertDialog(
+      onDismissRequest = { viewModel.clearUpdate() },
+      title = { Text("Update ready") },
+      text = { Text("The update was verified. Android will ask you to confirm installation.") },
+      confirmButton = {
+        TextButton(onClick = {
+          val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(upd.uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          context.startActivity(intent)
+          viewModel.clearUpdate()
+        }) { Text("Install") }
+      },
+      dismissButton = {
+        TextButton(onClick = { viewModel.clearUpdate() }) { Text("Cancel") }
+      },
     )
     is UpdateUiState.Failed -> AlertDialog(
       onDismissRequest = { viewModel.clearUpdate() },
@@ -1173,10 +1182,9 @@ fun MainScreen(
           TextButton(
             onClick = {
               showFontDialog = false
-              val base = (state as? ClientUiState.Connected)?.host ?: host.trim()
-              viewModel.checkForUpdate(base)
+              viewModel.checkForUpdate()
             },
-          ) { Text("Update app") }
+          ) { Text("Check for updates") }
 
           if (hiddenArtists.isNotEmpty()) {
             SettingsDivider()
