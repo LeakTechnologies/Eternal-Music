@@ -140,19 +140,35 @@ impl LibraryStore {
         tx.execute("DELETE FROM playlists", [])?;
         tx.execute("DELETE FROM tracks", [])?;
         tx.execute("DELETE FROM library_meta", [])?;
+        let revision = i64::try_from(library.revision)
+            .context("library revision exceeds the SQLite integer range")?;
+        let persistent_id = library
+            .library_persistent_id
+            .map(|value| {
+                i64::try_from(value).context("library persistent ID exceeds the SQLite integer range")
+            })
+            .transpose()?;
         tx.execute(
             "INSERT INTO library_meta (id, revision, library_persistent_id, music_folder) VALUES (1, ?, ?, ?)",
-            params![
-                library.revision,
-                library.library_persistent_id,
-                library.music_folder,
-            ],
+            params![revision, persistent_id, library.music_folder],
         )?;
 
         let mut playlist_items = 0usize;
         for track in library.tracks.values() {
             let media_json = serde_json::to_string(&track.media)?;
             let source_json = serde_json::to_string(track)?;
+            let duration_ms = track
+                .duration_ms
+                .map(|value| {
+                    i64::try_from(value).context("track duration exceeds the SQLite integer range")
+                })
+                .transpose()?;
+            let size_bytes = track
+                .size_bytes
+                .map(|value| {
+                    i64::try_from(value).context("track size exceeds the SQLite integer range")
+                })
+                .transpose()?;
             tx.execute(
                 "INSERT INTO tracks (
                     track_id, persistent_id, name, artist, album, album_artist, genre,
@@ -170,8 +186,8 @@ impl LibraryStore {
                     track.track_number,
                     track.disc_number,
                     track.year,
-                    track.duration_ms,
-                    track.size_bytes,
+                    duration_ms,
+                    size_bytes,
                     track.bit_depth,
                     track.channels,
                     track.path,
@@ -232,14 +248,20 @@ impl LibraryStore {
             [],
             |row| {
                 Ok((
-                    row.get::<_, u64>(0)?,
-                    row.get::<_, Option<u64>>(1)?,
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, Option<i64>>(1)?,
                     row.get::<_, Option<String>>(2)?,
                 ))
             },
         )?;
-        library.revision = revision;
-        library.library_persistent_id = persistent_id;
+        library.revision = u64::try_from(revision)
+            .context("stored library revision is negative or invalid")?;
+        library.library_persistent_id = persistent_id
+            .map(|value| {
+                u64::try_from(value)
+                    .context("stored library persistent ID is negative or invalid")
+            })
+            .transpose()?;
         library.music_folder = music_folder;
 
         let mut statement = self
