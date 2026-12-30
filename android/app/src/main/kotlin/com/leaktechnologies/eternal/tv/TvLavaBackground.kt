@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
  */
 /** One process-wide phase origin, so replacing a camera/screen does not restart
  * the field's motion from zero. */
-private val LavaOriginNanos = SystemClock.elapsedRealtimeNanos()
+private val LavaOriginNanos by lazy { SystemClock.elapsedRealtimeNanos() }
 
 internal enum class LavaSlot { DETAIL, PLAYER }
 
