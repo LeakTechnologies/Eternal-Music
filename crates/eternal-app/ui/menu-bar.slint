@@ -32,7 +32,7 @@ export component MenuBarRow inherits Rectangle {
     in property <[string]> mnemonic-glyphs: ["F", "E", "V", "C", "S", "A", "H", "n"];
     // Where the open panel is drawn, and how tall the bar is.
     out property <length> panel-x: 0px;
-    out property <length> panel-y: 28px;
+    out property <length> panel-y: Tokens.menu-bar-height;
     // A title was chosen. The index says which.
     callback opened(int);
 
@@ -51,8 +51,11 @@ export component MenuBarRow inherits Rectangle {
             // different widths, which read as random spacing.
             private property <bool> selected: root.open-menu == index;
             changed selected => { if (self.selected) { root.panel-x = self.x; } }
-            width: title-label.preferred-width + 22px;
-            height: 28px;
+            width: title-label.preferred-width + 24px;
+            height: parent.height;
+            accessible-role: button;
+            accessible-label: title;
+            accessible-item-selected: self.selected;
             Rectangle {
                 width: parent.width;
                 height: parent.height;
@@ -128,7 +131,7 @@ export component MenuEntryRow inherits Rectangle {
     callback chosen();
     callback opened();
 
-    height: entry.separator ? 9px : 22px;
+    height: entry.separator ? 9px : 28px + 10px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     background: !entry.separator && ((touch.has-hover && entry.enabled) || root.highlighted)
         ? Tokens.sidebar-selection
         : transparent;
@@ -174,6 +177,14 @@ export component MenuEntryRow inherits Rectangle {
     touch := TouchArea {
         enabled: entry.enabled && !entry.separator;
         mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: entry.title;
+        accessible-enabled: entry.enabled && !entry.separator;
+        accessible-action-default => {
+            if (entry.enabled && !entry.separator) {
+                if (entry.submenu) { root.opened(); } else { root.chosen(); }
+            }
+        }
         clicked => {
             if (entry.submenu) {
                 root.opened();
@@ -194,7 +205,7 @@ export component MenuPanel inherits Rectangle {
     callback activated(string);
     callback submenu-opened(string);
 
-    width: 210px;
+    width: 224px + 80px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     private property <length> content-height: menu-content.preferred-height;
     height: Math.min(content-height, 560px);
     background: Tokens.canvas;
@@ -234,7 +245,7 @@ export component SubMenuPanel inherits Rectangle {
     in property <length> font-size: 13px;
     callback activated(string);
 
-    width: 210px;
+    width: 224px + 80px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     private property <length> content-height: menu-content.preferred-height;
     height: Math.min(content-height, 560px);
     background: Tokens.canvas;

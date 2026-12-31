@@ -43,7 +43,8 @@ MP3, AIFF and WAV through the machine's FFmpeg, and a CD table of
 contents reader with raw-sector extraction. **No window control reaches them
 yet**, and CD audio extraction is unverified because no audio CD was available.
 See the internal conversion and CD import notes. The library list's
-rows are 22 px rather than the reference's 18, at the operator's request.
+rows start at 28 px, up from the historical 22 px and the reference's 18, and
+grow with the operating system text scale.
 
 File > Add File to Library and Ctrl+I now open the same audio picker rather than
 the XML picker. It offers the scanner's extension list (FLAC included), probes
@@ -199,7 +200,10 @@ have yet.
 ## The player bar
 
 The strip above the library holds the transport, the volume, the display and the
-search field. The primary play/pause action is a filled pill using the current
+search field. At normal text size the display is 68 px tall, with 32 px
+transport targets, a 64 × 32 px play/pause pill and larger star and mode targets;
+the strip grows with the operating system text scale. The primary play/pause
+action is a filled pill using the current
 track's artwork accent; the theme accent is the idle, missing-artwork and
 failed-extraction fallback. The pill keeps its artwork colour while paused and
 does not follow album browsing. **Shuffle and repeat are stacked in a column at

@@ -75,9 +75,9 @@ export component TransportPill inherits Rectangle {
     in property <color> ink: Tokens.accent-ink;
     callback clicked();
 
-    width: 56px;
-    height: 28px;
-    border-radius: 14px;
+    width: 64px;
+    height: 32px;
+    border-radius: 16px;
     background: root.accent;
     opacity: root.enabled ? 1.0 : 0.5;
     accessible-role: button;
@@ -103,14 +103,18 @@ export component TransportButton inherits Rectangle {
     in property <bool> enabled: true;
     callback clicked();
 
-    // Measured from the original: a transport glyph is about 40 physical px
-    // wide at 150%, which is 27 logical.
-    width: 27px;
-    height: 24px;
-    border-radius: 4px;
-    background: touch.has-hover && root.enabled ? Tokens.chrome : transparent;
+    // 32 x 32 px gives the transport a comfortable desktop target while the
+    // glyph keeps its established 20 x 16 optical footprint.
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: touch.pressed && root.enabled
+        ? Tokens.sidebar-selection
+        : (touch.has-hover && root.enabled ? Tokens.chrome : transparent);
     accessible-role: button;
     accessible-label: root.glyph;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
 
     touch := TouchArea {
         enabled: root.enabled;

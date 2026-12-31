@@ -20,6 +20,7 @@ component BrowserColumn inherits FocusScope {
 
     accessible-role: list;
     accessible-label: root.accessible-name;
+    private property <length> row-height: 28px + 12px * (Math.max(1.0, Tokens.text-scale) - 1.0);
 
     function choose(index: int) {
         if (root.entries.length == 0) { return; }
@@ -48,15 +49,15 @@ component BrowserColumn inherits FocusScope {
             width: parent.width;
             height: parent.height;
             content-width: parent.width;
-            content-height: root.entries.length * 22px;
+            content-height: root.entries.length * root.row-height;
             vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
             horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
 
             for entry[index] in root.entries: Rectangle {
                 x: 0px;
-                y: index * 22px;
+                y: index * root.row-height;
                 width: parent.width;
-                height: 22px;
+                height: root.row-height;
                 background: index == root.selected
                     ? Tokens.selection
                     : (mod(index, 2) == 1 ? Tokens.stripe : transparent);
@@ -86,9 +87,9 @@ component BrowserColumn inherits FocusScope {
                 }
                 if index == 0 && root.show-lead-filter: Rectangle {
                     x: 6px;
-                    y: (parent.height - 14px) / 2;
-                    width: 14px;
-                    height: 14px;
+                    y: (parent.height - 18px) / 2;
+                    width: 18px;
+                    height: 18px;
                     border-radius: 2px;
                     border-width: 1px;
                     border-color: root.lead-only ? Tokens.accent : Tokens.muted-ink;

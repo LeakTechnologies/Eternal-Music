@@ -687,19 +687,21 @@ export component TrackTable inherits FocusScope {
         x: Math.max(4px, Math.min(root.columns-before(root.display-index(root.hover-column)) + 8px,
             root.width - tooltip-label.preferred-width - 20px));
         y: Math.max(4px, Math.min(body-list.y + root.hover-row * root.row-height
-            - root.scroll + root.row-height + 2px, root.height - 26px));
+            - root.scroll + root.row-height + 2px, root.height - Tokens.row-height));
         width: tooltip-label.preferred-width + 16px;
-        height: 22px;
+        height: Tokens.row-height;
         background: Tokens.tooltip-background;
         border-width: 1px;
         border-color: Tokens.tooltip-border;
-        border-radius: 3px;
+        border-radius: 4px;
         tooltip-label := Text {
             x: 8px;
-            y: 1px;
+            y: 0px;
+            width: parent.width - 16px;
+            height: parent.height;
             text: root.cell-tooltip;
             color: Tokens.tooltip-ink;
-            font-size: 12px;
+            font-size: Tokens.body-font-size;
             vertical-alignment: center;
         }
     }

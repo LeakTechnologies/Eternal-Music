@@ -72,8 +72,9 @@ export component AlbumGrid inherits FocusScope {
     private property <length> grid-width: Math.max(0px, scroll.width - root.page-padding);
     out property <int> columns: Math.max(1, Math.floor((root.grid-width + root.gap) / (root.min-card-width + root.gap)));
     private property <length> card-width: (root.grid-width - (root.columns - 1) * root.gap) / root.columns;
-    // Reserve two title lines and one artist line without growing the cards.
-    private property <length> card-height: card-width + 62px;
+    // Reserve two title lines and one artist line; the text block grows with
+    // the operating system's text scale.
+    private property <length> card-height: card-width + 62px + 20px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     private property <int> selected-row: Math.floor(root.current / root.columns);
     // The first click opens or closes a card. A second click on the same card
     // inside the platform's double-click window starts the album. The window is
@@ -91,8 +92,8 @@ export component AlbumGrid inherits FocusScope {
         }
     }
     private property <length> panel-gap: 10px;
-    private property <length> panel-header: 92px;
-    private property <length> panel-row: 28px;
+    private property <length> panel-header: 92px + 28px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+    private property <length> panel-row: 28px + 12px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     private property <bool> has-panel-accent: root.selected-has-cover
         && root.selected-has-accent;
     private property <color> panel-surface: root.has-panel-accent
@@ -409,10 +410,10 @@ export component AlbumGrid inherits FocusScope {
                     x: 96px;
                     y: 7px;
                     width: Math.max(0px, parent.width - 140px);
-                    height: 28px;
+                    height: 28px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
                     text: root.album-title;
                     color: root.panel-ink;
-                    font-size: 20px;
+                    font-size: 20px + 4px * (Math.max(1.0, Tokens.text-scale) - 1.0);
                     font-weight: Tokens.font-weight-medium;
                     vertical-alignment: center;
                     overflow: elide;
@@ -421,7 +422,7 @@ export component AlbumGrid inherits FocusScope {
                     x: 96px;
                     y: 33px;
                     width: Math.max(0px, parent.width - 140px);
-                    height: 20px;
+                    height: 20px + 10px * (Math.max(1.0, Tokens.text-scale) - 1.0);
                     text: root.album-artist;
                     color: root.panel-secondary;
                     vertical-alignment: center;
@@ -429,38 +430,38 @@ export component AlbumGrid inherits FocusScope {
                 }
                 Text {
                     x: 158px;
-                    y: 56px;
+                    y: 56px + 14px * (Math.max(1.0, Tokens.text-scale) - 1.0);
                     width: Math.max(0px, parent.width - 170px);
-                    height: 24px;
+                    height: 24px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
                     text: root.selected-track-count + " tracks";
                     color: root.panel-secondary;
                     overflow: elide;
                     vertical-alignment: center;
                 }
                 Text {
-                    x: parent.width - 32px;
-                    y: 8px;
-                    width: 24px;
-                    height: 24px;
+                    x: parent.width - 34px;
+                    y: 12px;
+                    width: 26px;
+                    height: 30px;
                     text: "X";
                     color: root.panel-secondary;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
                 TouchArea {
-                    x: parent.width - 38px;
-                    y: 2px;
-                    width: 36px;
-                    height: 32px;
+                    x: parent.width - 44px;
+                    y: 4px;
+                    width: 40px;
+                    height: 40px;
                     clicked => { root.collapse(); }
                 }
 
                 Rectangle {
                     x: 96px;
-                    y: 56px;
+                    y: 56px + 14px * (Math.max(1.0, Tokens.text-scale) - 1.0);
                     width: 54px;
-                    height: 24px;
-                    border-radius: 12px;
+                    height: 24px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+                    border-radius: 12px + 4px * (Math.max(1.0, Tokens.text-scale) - 1.0);
                     background: root.panel-play;
                     Text {
                         text: "Play";

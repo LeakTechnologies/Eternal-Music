@@ -56,15 +56,49 @@ another arrangement.
   the accent colour on a tinted row, fixing its 3.5–4.0:1 light-theme contrast
   (`color.md › Color`); the row height was raised from 24 to 28 px.
 
+## 2026-12-31 accessibility and adaptive layout pass
+
+- **Whole-catalogue colour normalisation:** `theme::colors` now normalises the
+  resolved semantic roles for all 65 appearances at load time. Existing
+  surfaces stay untouched; an ink role is left alone when it already passes and
+  otherwise mixed toward black or white only as far as needed to clear 4.6:1
+  across every desktop surface where it is painted. Accent is fitted before
+  `accent_ink` so the button fill and its label move together. The guard
+  `catalogue_themes_keep_semantic_text_contrast_at_or_above_aa` walks every
+  catalogue entry and every supported text/surface pair (`accessibility.md ›
+  Vision`, `color.md › Color management`).
+- **Comfortable targets:** the player display now starts at 68 px tall, with
+  32 × 32 px transport buttons, a 64 × 32 px play/pause pill, 16 × 20 px stars,
+  28 × 20 px shuffle/repeat targets and a 28 px volume touch area. Navigation
+  tabs are 30 px tall, menu-bar entries 32 px, menu commands 28 px (32 px for
+  the action sheet with 16 px glyph tiles), sidebar rows 28 px, table and column
+  rows 28 px, artist/group track rows 28 px, playlist actions 32 px and the
+  expanded-album close control 40 × 40 px. The compact and full player zones
+  were widened to keep the larger controls from colliding (`accessibility.md ›
+  Mobility`, `buttons.md › Best practices`).
+- **Text-scaled main surfaces:** `Tokens.text-scale` now mirrors the operating
+  system text multiplier. Body/title/caption type, row/header heights,
+  navigation/menu/status heights, the player display and its three text rows,
+  source-list rows, column-browser rows, group-browser track rows, album-grid
+  card/panel heights, album-panel track offsets and playlist-hero typography
+  grow together instead of clipping (`typography.md › Supporting Dynamic
+  Type`, `layout.md › Adaptability`). A guard rejects any fixed font below
+  10 px across the desktop Slint sources.
+- **Control feedback and accessible actions:** transport controls gained
+  pressed/hover feedback and default accessible actions; shuffle/repeat targets
+  gained hover surfaces; context-sheet and menu-panel rows now expose button
+  roles, labels, enabled state and default actions. Hover, focus and reduced
+  motion behaviour from the earlier pass is retained.
+
 ## Audit findings and follow-up
 
 | Area | Finding | Reference | Priority | Status |
 |---|---|---|---|---|
-| Theme catalogue | 60 imported terminal palettes were not designed for UI text roles; many fail 4.5:1 on muted/caption ink, selection pairs or status surfaces (for example `solarized-light`, `tokyonight-day`, `catppuccin-latte`). | `accessibility.md › Vision`, `color.md › Color management` | High | Open — derive accessible UI variants per role or constrain selectable themes, then add a catalogue-wide test |
-| Player bar density | Transport, mode icons and rating stars sit in 12–16 px targets; the 20 × 20 px macOS minimum is not consistently met. | `accessibility.md › Mobility`, `buttons.md › Best practices` | High | Open — widen the LCD and toolbar budget or use a overflow menu for secondary transport controls |
-| Typography scaling | Some text uses `root.text-scale`, while fixed card, header and panel heights use pixel values; the largest system text scale can clip labels. | `typography.md › Supporting Dynamic Type`, `layout.md › Adaptability` | Medium | Open — convert fixed row/header heights to content-driven or scaled values |
-| Small rows | Some list, column and gallery rows remain 22–24 px high (the 20 px minimum is met, the 28 px default is not). | `accessibility.md › Mobility` | Medium | Open — increase dense list rows where the layout budget allows |
-| Custom controls | InfoField, InfoCheck and InfoTab are custom Slint controls; keyboard order, visible accent focus and accessibility roles are now covered, but a full screen-reader pass on physical hardware is still required. | `accessibility.md › Vision`, `buttons.md › Best practices` | Medium | Open — verify with the Linux/Windows accessibility tree |
+| Theme catalogue | 60 imported terminal palettes were not designed for UI text roles; many fail 4.5:1 on muted/caption ink, selection pairs or status surfaces (for example `solarized-light`, `tokyonight-day`, `catppuccin-latte`). | `accessibility.md › Vision`, `color.md › Color management` | High | Closed — all 65 themes are normalised at load and guarded by `catalogue_themes_keep_semantic_text_contrast_at_or_above_aa`; palette surfaces retain their imported identity |
+| Player bar density | Transport, mode icons and rating stars sat in 12–16 px targets; the 20 × 20 px minimum was not consistently met. | `accessibility.md › Mobility`, `buttons.md › Best practices` | High | Closed — 32 px transport targets, 16 × 20 px stars, 28 × 20 px mode targets, larger display and wider balanced zones |
+| Typography scaling | Main library, player, menu, context and album/artist surfaces now follow `Tokens.text-scale`; modal surfaces still need hardening. | `typography.md › Supporting Dynamic Type`, `layout.md › Adaptability` | Medium | Open — Get Info, Album Info, Preferences and destructive/import dialogs still use fixed panel heights and pixel type; verify and convert them next |
+| Small rows | Some list, column and gallery rows remained 22–24 px high. | `accessibility.md › Mobility` | Medium | Closed — table, column, sidebar, artist, menu and context rows now start at 28–32 px and scale with text size |
+| Custom controls | Context and menu rows now carry roles and default actions, and transport controls gained pressed/hover feedback. A full screen-reader pass on physical hardware is still required. | `accessibility.md › Vision`, `buttons.md › Best practices` | Medium | Open — verify with the Linux/Windows accessibility tree |
 | Dialog conventions | Get Info and Album Info are in-window modals; Escape/Cancel/OK work, one primary action is used, and destructive artwork confirmation is staged. Keep one modal at a time and preserve focus return. | `modality.md › Best practices`, `buttons.md › Role` | Low | Verified by code; keep regression coverage |
 | Appearance choice | Eternal offers an in-app appearance selector; the HIG generally recommends following the system appearance. | `dark-mode.md › Best practices` | Low | Owner decision — keep theme choices, default to the system-appropriate Eternal appearance |
 | Motion | Reduce Motion freezes lava/frost and shortens transitions; progress and status remain textual. | `accessibility.md › Cognitive` | Low | Verified by code; retain |
@@ -72,19 +106,16 @@ another arrangement.
 
 ## Recommended change sequence
 
-1. **Theme accessibility pass:** normalise `accent_ink`, `selection_ink`,
-   `status_ink`, `muted_ink` and `caption_ink` against their paired surfaces
-   for every catalogue theme, with a catalogue-wide contrast test. This is the
-   largest remaining legibility risk.
-2. **Player-bar target sizing:** move rarely used transport modes into the
-   existing menu or a compact overflow, and give the remaining mode/rating
-   controls at least 20 × 20 px targets without widening the strip beyond the
-   compact-player breakpoint.
-3. **Scale-safe layouts:** replace fixed pixel heights around text with
-   preferred-height or scaled values so 200% text scaling keeps hierarchy and
-   avoids clipping.
-4. **Accessibility tree verification:** run the desktop build with the screen
-   reader on Fedora/GNOME and Windows, checking labels, roles, focus order and
-   state changes; record only sanitized results.
+1. **Modal dialog scaling:** pass `Tokens.text-scale` through Get Info, Album
+   Info, Preferences, playlist/delete/missing dialogs and import/convert, making
+   their panel heights content-driven and checking 100%, 150% and 200%.
+2. **Accessibility tree verification:** run the desktop build with the screen
+   reader on Fedora/GNOME and Windows, checking labels, roles, focus order,
+   menu/context actions and state changes; record only sanitized results.
+3. **Secondary panel coverage:** bring settings, sync, CD-import and conversion
+   surfaces onto the same target-size and text-scale guards as the main window.
+4. **Visual regression captures:** retain sanitized 100%/150%/200% captures for
+   the player bar, library table, album panel, artist browser and dialogs in
+   ignored evidence folders before any further restyling.
 
 Items marked Open are implementation work, not claims of current compliance.

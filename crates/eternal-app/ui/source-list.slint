@@ -73,7 +73,9 @@ export component SourceList inherits FocusScope {
 
     VerticalLayout {
         for row[index] in root.rows: Rectangle {
-            height: row.kind == 0 || row.kind == 4 ? 26px : 24px;
+            height: row.kind == 0 || row.kind == 4
+                ? 28px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0)
+                : 28px + 10px * (Math.max(1.0, Tokens.text-scale) - 1.0);
             background: row.source != -1 && row.source == root.current
                 ? Tokens.sidebar-selection
                 : (row.source != -1 && row-touch.has-hover ? Tokens.sidebar-selection : transparent);

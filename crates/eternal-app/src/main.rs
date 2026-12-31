@@ -5376,10 +5376,14 @@ fn album_grid_tracks(
     view: &LibraryView,
     playing_row: i32,
     selected_row: i32,
+    text_scale: f32,
 ) -> (Vec<AlbumGridTrack>, f32) {
     let Some(group) = groups.get(current) else {
         return (Vec::new(), 0.0);
     };
+    let scale = text_scale.max(1.0);
+    let disc_height = 24.0 + 8.0 * (scale - 1.0);
+    let track_height = 28.0 + 12.0 * (scale - 1.0);
     let split_discs = group
         .rows
         .iter()
@@ -5412,9 +5416,9 @@ fn album_grid_tracks(
                 track_index: -1,
                 disc_heading: true,
                 y: offset as f32,
-                height: 24.0,
+                height: disc_height,
             });
-            offset += 24.0;
+            offset += disc_height;
             last_disc = Some(disc);
         }
         let number = match (track.disc_number, track.track_number) {
@@ -5439,9 +5443,9 @@ fn album_grid_tracks(
             track_index: track_index as i32,
             disc_heading: false,
             y: offset as f32,
-            height: 28.0,
+            height: track_height,
         });
-        offset += 28.0;
+        offset += track_height;
     }
     (tracks, offset)
 }
@@ -5814,6 +5818,7 @@ fn refresh_album_grid_panel(window: &AppWindow, view: &LibraryView) {
         view,
         window.get_playing_row(),
         window.get_selected_row(),
+        window.get_text_scale(),
     );
     // The row model first, then the height it occupies. Reversing these let a
     // repaint use the new height with the previous album's rows, leaving the
@@ -14784,7 +14789,7 @@ mod tests {
         let mut view = LibraryView::default();
         view.replace(library);
         let groups = view.album_groups();
-        let (tracks, height) = album_grid_tracks(&groups, 0, &view, -1, -1);
+        let (tracks, height) = album_grid_tracks(&groups, 0, &view, -1, -1, 1.0);
         let headings: Vec<_> = tracks
             .iter()
             .filter(|track| track.disc_heading)

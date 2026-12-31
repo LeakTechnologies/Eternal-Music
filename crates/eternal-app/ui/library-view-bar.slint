@@ -35,7 +35,7 @@ export component ViewTab inherits FocusScope {
         reject
     }
     Rectangle {
-        border-radius: 11px;
+        border-radius: 13px;
         border-width: root.active || root.has-focus ? 1px : 0px;
         border-color: root.has-focus ? Tokens.accent : Tokens.divider;
         background: root.active ? @linear-gradient(180deg, Tokens.chrome, Tokens.chrome-top) : transparent;
@@ -65,7 +65,7 @@ export component LibraryViewBar inherits Rectangle {
     accessible-item-count: 5;
     background: transparent;
     width: 340px;
-    height: 22px;
+    height: 30px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
 
     HorizontalLayout {
         spacing: 2px;

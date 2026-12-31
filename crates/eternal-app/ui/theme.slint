@@ -169,6 +169,9 @@ export global Tokens {
     /// preference; an unknown value falls back to the legacy palette rather
     /// than leaving the window partly themed.
     in-out property <string> theme-id: "eternal-light";
+    // The operating system's text-size zoom, mirrored from AppWindow so every
+    // component can keep text-bearing rows and controls in step with its font.
+    in-out property <float> text-scale: 1.0;
 
     in-out property <color> chrome: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.chrome : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.chrome : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.chrome : MillenniumPalette.chrome));
     in-out property <color> sidebar: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.sidebar : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.sidebar : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.sidebar : MillenniumPalette.sidebar));
@@ -242,36 +245,31 @@ export global Tokens {
     // The platform's own accent colour, kept for the preference that lets the
     // system tone be chosen instead of the theme's own.
     in-out property <color> accent-system: #0067c0;
-    out property <length> body-font-size: 13px;
-    out property <length> title-font-size: 20px;
-    out property <length> caption-font-size: 11px;
-    // Measured from the original at 150%: its transport strip is 88 physical px
-    // tall, which is 59 logical. The LCD beside it is 495x78 physical, 330x52
-    // logical, and the transport glyphs are about 40 physical wide.
-    out property <length> toolbar-height: 60px;
-    // Measured from the original at 150%: its source bar (the Music popup and
-    // the Songs/Albums tabs) is 42 physical px tall, which is 28 logical. Its
-    // view header below it is 62 logical, which is what ours already uses.
-    out property <length> navigation-height: 28px;
+    out property <length> body-font-size: 13px * Math.max(1.0, Tokens.text-scale);
+    out property <length> title-font-size: 20px * Math.max(1.0, Tokens.text-scale);
+    out property <length> caption-font-size: 11px * Math.max(1.0, Tokens.text-scale);
+    // The player display keeps a 68 px optical height at normal text size and
+    // grows with the operating system's text scale so its three text rows and
+    // 16 px seek target never clip. The transport strip follows it.
+    out property <length> player-display-height: 68px + 40px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+    out property <length> toolbar-height: Tokens.player-display-height;
+    // Navigation, menu, status and control targets are sized for comfortable
+    // desktop pointing (at least 28 px, with 32 px for primary controls) and
+    // scale with text size rather than staying fixed around bigger labels.
+    out property <length> navigation-height: 32px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     // The menu bar's own height. The bar and the slot that holds it both use
     // it, so the slot can collapse by exactly the bar's height.
-    out property <length> menu-bar-height: 28px;
+    out property <length> menu-bar-height: 32px + 10px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     out property <length> sidebar-width: 185px;
-    out property <length> view-header-height: 64px;
+    out property <length> view-header-height: 64px + 26px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     // Two lines of the status text fit here, so a long message is readable
     // rather than elided.
-    out property <length> status-height: 34px;
-    out property <length> control-height: 32px;
-    // Table metrics. The stock table could not reach the original's density: its
-    // row has a 34 px minimum and 9 px padding, about 41 logical px against the
-    // original's ~19. Eternal's own table sets both.
-    //
-    // The row is 22 px rather than the reference's 18, at the operator's
-    // request: 18 px read as cramped around the 13 px body text, while the
-    // stock widget's 41 px wasted a third of the window. 22 px is a deliberate
-    // departure, not a measurement, and stays well short of the old density.
-    out property <length> row-height: 22px;
-    out property <length> table-header-height: 22px;
+    out property <length> status-height: 34px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+    out property <length> control-height: 32px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+    // Table metrics. Dense rows start at 28 px, the default desktop row target,
+    // rather than the historical 22 px; they grow with the system text scale.
+    out property <length> row-height: 28px + 12px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+    out property <length> table-header-height: 28px + 10px * (Math.max(1.0, Tokens.text-scale) - 1.0);
     // The selected-row treatment and its alternating row stripe.
     in-out property <color> selection: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.selection : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.selection : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.selection : MillenniumPalette.selection));
     in-out property <color> selection-ink: Tokens.theme-id == "catppuccin-mocha" ? CatppuccinMochaPalette.selection-ink : (Tokens.theme-id == "eternal-dark" ? EternalDarkPalette.selection-ink : (Tokens.theme-id == "eternal-light" ? EternalLightPalette.selection-ink : MillenniumPalette.selection-ink));

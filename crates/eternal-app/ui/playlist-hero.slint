@@ -49,8 +49,8 @@ component PlaylistAction inherits Rectangle {
     callback clicked();
 
     width: root.primary ? 82px : 94px;
-    height: 28px;
-    border-radius: 14px;
+    height: 32px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+    border-radius: 16px;
     background: root.primary
         ? (touch.has-hover ? Tokens.selection : Tokens.accent)
         : (touch.has-hover ? Tokens.sidebar-selection : transparent);
@@ -124,7 +124,11 @@ export component PlaylistHero inherits Rectangle {
 
     // 96?112 px artwork, with the smaller size reserved for the stacked form.
     private property <length> artwork-size: root.stacked ? 96px : 104px;
-    height: root.visible-hero ? (root.stacked ? 160px : 128px) : 0px;
+    height: root.visible-hero
+        ? (root.stacked
+            ? 160px + 60px * (Math.max(1.0, Tokens.text-scale) - 1.0)
+            : 128px + 40px * (Math.max(1.0, Tokens.text-scale) - 1.0))
+        : 0px;
     background: transparent;
 
     VerticalLayout {
@@ -179,7 +183,7 @@ export component PlaylistHero inherits Rectangle {
                 Text {
                     text: root.title;
                     color: Tokens.ink;
-                    font-size: 24px;
+                    font-size: 24px * Math.max(1.0, Tokens.text-scale);
                     font-weight: Tokens.font-weight-medium;
                     overflow: elide;
                 }
@@ -206,7 +210,7 @@ export component PlaylistHero inherits Rectangle {
         }
 
         if root.stacked: HorizontalLayout {
-            height: 28px;
+            height: Tokens.control-height;
             alignment: end;
             spacing: 8px;
             PlaylistAction {

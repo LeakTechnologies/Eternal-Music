@@ -110,13 +110,13 @@ component SyncButton inherits Rectangle {
 component PlayerStars inherits Rectangle {
     in property <int> rating: 0;
     callback requested(int);
-    width: 60px;
-    height: 14px;
+    width: 80px;
+    height: 20px;
     background: transparent;
     for star in 5: Rectangle {
-        x: star * 12px;
-        width: 12px;
-        height: 14px;
+        x: star * 16px;
+        width: 16px;
+        height: 20px;
         background: transparent;
         accessible-role: button;
         accessible-label: star < root.rating
@@ -126,7 +126,7 @@ component PlayerStars inherits Rectangle {
         Text {
             text: star < root.rating ? "★" : "☆";
             color: star < root.rating ? #f2f2f2 : #f2f2f2cc;
-            font-size: 12px;
+            font-size: 14px;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -144,6 +144,7 @@ export component AppWindow inherits Window {
         root.compact-player = root.width < 820px;
         root.playlist-hero-stacked = root.width < Tokens.sidebar-width + 536px;
         Tokens.theme-id = root.theme-choice;
+        Tokens.text-scale = root.text-scale;
         Palette.color-scheme = Tokens.widget-scheme;
         // The library list takes the keyboard, so the space bar plays and the
         // Alt key reaches the menu bar.
@@ -164,6 +165,7 @@ export component AppWindow inherits Window {
     // setting is not applied by the window manager to an application that
     // embeds its own fonts, so it is read at startup and applied here.
     in property <float> text-scale: 1.0;
+    changed text-scale => { Tokens.text-scale = root.text-scale; }
     out property <length> body-size: 13px * root.text-scale;
     out property <length> title-size: 20px * root.text-scale;
     out property <length> caption-size: 11px * root.text-scale;
@@ -989,10 +991,10 @@ export component AppWindow inherits Window {
 
                 // Centre the shared transport/volume row inside the full toolbar zone.
                 Rectangle {
-                    width: root.compact-player ? 208px : 240px;
+                    width: root.compact-player ? 236px : 272px;
                     HorizontalLayout {
                         y: (parent.height - self.height) / 2;
-                        height: 30px;
+                        height: 36px;
                         spacing: Tokens.spacing;
                         alignment: start;
                         TransportButton { glyph: "previous"; enabled: root.can-transport; clicked => { if (root.disc-open) { root.disc-transport(-1); } else { root.transport(-1); } } }
@@ -1009,13 +1011,13 @@ export component AppWindow inherits Window {
                         // the slider read as one more button in the row.
                         Rectangle { width: root.compact-player ? 4px : 10px; }
                         // Wider than the reference strip at the operator's
-                        // request; 20 px tall and centred in the 24 px row.
+                        // request; 28 px tall and centred in the 32 px row.
                         Rectangle {
                             width: root.compact-player ? 64px : 84px;
-                            height: 24px;
+                            height: 32px;
                             VolumeSlider {
                                 width: parent.width;
-                                height: 20px;
+                                height: 28px;
                                 y: (parent.height - self.height) / 2;
                                 value <=> root.volume-value;
                                 accent: root.transport-accent;
@@ -1033,15 +1035,15 @@ export component AppWindow inherits Window {
                 Rectangle {
                     horizontal-stretch: 1;
                     HorizontalLayout {
-                        y: (parent.height - 60px) / 2;
-                        height: 60px;
+                        y: (parent.height - Tokens.player-display-height) / 2;
+                        height: Tokens.player-display-height;
                         alignment: center;
                         spacing: 6px;
                         // Balance the right-hand stack so the LCD stays centered.
-                        Rectangle { width: 20px; }
+                        Rectangle { width: 28px; }
                         Rectangle {
-                            width: Math.max(160px, Math.min(parent.width - 52px, root.width < 800px ? 260px : (root.width < 1600px ? root.width * 0.35 : 560px)));
-                            height: 60px;
+                            width: Math.max(160px, Math.min(parent.width - 68px, root.width < 800px ? 260px : (root.width < 1600px ? root.width * 0.35 : 560px)));
+                            height: Tokens.player-display-height;
                             border-radius: 5px; border-width: 1px;
                             border-color: root.has-now-playing ? #ffffff33 : Tokens.lcd-border;
                             clip: true;
@@ -1100,15 +1102,15 @@ export component AppWindow inherits Window {
                                 // beside it and is shorter by that column.
                                 Rectangle {
                                     visible: root.has-now-playing;
-                                    width: 54px;
-                                    height: 54px;
+                                    width: Tokens.player-display-height - 10px;
+                                    height: Tokens.player-display-height - 10px;
                                     clip: true;
                                     background: transparent;
                                     Image {
                                         x: 2px;
                                         y: 2px;
-                                        width: 50px;
-                                        height: 50px;
+                                        width: parent.width - 4px;
+                                        height: parent.height - 4px;
                                         source: root.artwork;
                                         image-fit: contain;
                                         accessible-label: "Now playing artwork";
@@ -1124,12 +1126,12 @@ export component AppWindow inherits Window {
                                 VerticalLayout {
                                     visible: root.has-now-playing;
                                     horizontal-stretch: 1;
-                                    spacing: 1px;
+                                    spacing: 0px;
                                     Rectangle {
-                                        height: 13px;
+                                        height: 20px + 11px * (Math.max(1.0, root.text-scale) - 1.0);
                                         ScrollingTitle {
                                             x: 0px;
-                                            width: parent.width - (root.player-rating-visible && !root.compact-player ? 66px : 0px)
+                                            width: parent.width - (root.player-rating-visible && !root.compact-player ? 86px : 0px)
                                                 - (root.now-explicit ? 18px : 0px);
                                             height: parent.height;
                                             text: root.loading ? "Loading…" : root.now-playing;
@@ -1140,20 +1142,20 @@ export component AppWindow inherits Window {
                                             alignment: TextHorizontalAlignment.left;
                                         }
                                         if root.now-explicit: ExplicitBadge {
-                                            x: parent.width - (root.player-rating-visible && !root.compact-player ? 66px : 0px) - 16px;
+                                            x: parent.width - (root.player-rating-visible && !root.compact-player ? 86px : 0px) - 16px;
                                             y: (parent.height - 14px) / 2;
                                             ink: #f2f2f2;
                                         }
                                         if root.player-rating-visible && !root.compact-player: PlayerStars {
-                                            x: parent.width - 60px;
-                                            y: 0px;
+                                            x: parent.width - 80px;
+                                            y: (parent.height - 20px) / 2;
                                             rating: root.now-rating;
                                             requested(stars) => { root.player-rating-requested(stars); }
                                         }
                                     }
                                     Text {
                                         visible: !root.loading;
-                                        height: 13px;
+                                        height: 14px + 11px * (Math.max(1.0, root.text-scale) - 1.0);
                                         text: root.now-artist;
                                         horizontal-alignment: left;
                                         vertical-alignment: center;
@@ -1163,7 +1165,7 @@ export component AppWindow inherits Window {
                                         font-weight: Tokens.font-weight-regular;
                                     }
                                     HorizontalLayout {
-                                        height: 13px;
+                                        height: 12px + 9px * (Math.max(1.0, root.text-scale) - 1.0);
                                         spacing: 6px;
                                         if !root.loading && root.now-album != "": Text {
                                             text: root.now-album;
@@ -1185,7 +1187,7 @@ export component AppWindow inherits Window {
                                             width: root.compact-player ? 92px : 132px;
                                             text: root.now-quality;
                                             color: #f2f2f2;
-                                            font-size: 10px;
+                                            font-size: Tokens.caption-font-size - 1px;
                                             horizontal-alignment: TextHorizontalAlignment.right;
                                             vertical-alignment: center;
                                             overflow: elide;
@@ -1193,7 +1195,7 @@ export component AppWindow inherits Window {
                                         FocusScope {
                                             visible: root.now-time != "";
                                             width: 84px;
-                                            height: 14px;
+                                            height: parent.height;
                                             accessible-role: button;
                                             accessible-label: root.show-remaining-time
                                                 ? "Show track duration" : "Show time remaining";
@@ -1220,7 +1222,7 @@ export component AppWindow inherits Window {
                                     }
                                     Scrubber {
                                         horizontal-stretch: 1;
-                                        height: 12px;
+                                        height: 16px;
                                         minimum: 0; maximum: root.duration > 0 ? root.duration : 1;
                                         value <=> root.position;
                                         accent: root.transport-accent;
@@ -1251,30 +1253,32 @@ export component AppWindow inherits Window {
                             }
                         }
                         VerticalLayout {
-                            width: 20px; spacing: 2px;
+                            width: 28px; spacing: 0px; alignment: center;
                             Rectangle {
-                                width: 20px; height: 16px; background: transparent;
+                                width: 28px; height: 20px; background: transparent;
                                 accessible-role: button; accessible-label: "Up Next (unavailable)"; accessible-enabled: false;
-                                PlayerModeIcon { x: 2px; kind: "playlist"; ink: Tokens.disabled-ink; }
+                                PlayerModeIcon { x: 6px; y: 2px; kind: "playlist"; ink: Tokens.disabled-ink; }
                             }
                             Rectangle {
-                                width: 20px; height: 16px; background: transparent;
+                                width: 28px; height: 20px; border-radius: 4px;
+                                background: shuffle-touch.has-hover ? Tokens.sidebar-selection : transparent;
                                 accessible-role: button; accessible-label: "Shuffle";
                                 accessible-action-default => { root.toggle-shuffle(); }
-                                PlayerModeIcon { x: 2px; kind: "shuffle"; ink: root.shuffle ? Tokens.accent : Tokens.muted-ink; }
-                                TouchArea { mouse-cursor: pointer; clicked => { root.toggle-shuffle(); } }
+                                PlayerModeIcon { x: 6px; y: 2px; kind: "shuffle"; ink: root.shuffle ? Tokens.accent : Tokens.muted-ink; }
+                                shuffle-touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-shuffle(); } }
                             }
                             Rectangle {
-                                width: 20px; height: 16px; background: transparent;
+                                width: 28px; height: 20px; border-radius: 4px;
+                                background: repeat-touch.has-hover ? Tokens.sidebar-selection : transparent;
                                 accessible-role: button;
                                 accessible-label: root.repeat-mode == 0 ? "Repeat off" : (root.repeat-mode == 1 ? "Repeat all" : "Repeat one");
                                 accessible-action-default => { root.cycle-repeat(); }
-                                PlayerModeIcon { x: 2px; kind: "repeat"; ink: root.repeat-mode != 0 ? Tokens.accent : Tokens.muted-ink; }
+                                PlayerModeIcon { x: 6px; y: 2px; kind: "repeat"; ink: root.repeat-mode != 0 ? Tokens.accent : Tokens.muted-ink; }
                                 if root.repeat-mode == 2: Text {
-                                    x: 5px; y: 2px; width: 10px; height: 12px; text: "1";
-                                    color: Tokens.accent; font-size: 10px; horizontal-alignment: center;
+                                    x: 9px; y: 4px; width: 10px; height: 12px; text: "1";
+                                    color: Tokens.accent; font-size: Math.max(10px, Tokens.caption-font-size); horizontal-alignment: center;
                                 }
-                                TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
+                                repeat-touch := TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
                             }
                         }
                     }
@@ -1287,11 +1291,11 @@ export component AppWindow inherits Window {
                     VerticalLayout {
                         y: (parent.height - self.height) / 2;
                         width: parent.width;
-                        height: 28px;
+                        height: Tokens.control-height;
                         spacing: 0px;
                         Rectangle {
                             width: parent.width;
-                            height: 28px;
+                            height: Tokens.control-height;
                             border-width: 1px;
                             border-color: Tokens.lcd-border;
                             border-radius: 5px;
@@ -1450,7 +1454,7 @@ export component AppWindow inherits Window {
                 // playlist collection, which has no active playlist hero.
                 if (root.library-view == 1 || root.library-view == 2 || root.library-view == 3
                     || (root.library-view == 4 && !root.playlist-hero-visible)) && !root.disc-open: Rectangle {
-                    height: root.library-view == 1 ? 56px : Tokens.view-header-height;
+                    height: root.library-view == 1 ? Tokens.view-header-height - 8px : Tokens.view-header-height;
                     background: transparent;
                     clip: true;
                     HorizontalLayout {
@@ -1472,7 +1476,7 @@ export component AppWindow inherits Window {
                         // the far right.
                         VerticalLayout {
                             alignment: center;
-                            width: 28px;
+                            width: 36px;
                             TransportButton {
                                 glyph: "play";
                                 enabled: root.can-play;
@@ -1483,7 +1487,7 @@ export component AppWindow inherits Window {
                         Rectangle { horizontal-stretch: 1; }
                         if root.library-view == 1: Rectangle {
                             width: root.album-filter-count > 0 ? 96px : 76px;
-                            height: 28px;
+                            height: Tokens.control-height;
                             border-radius: 7px;
                             background: filter-touch.has-hover ? Tokens.sidebar-selection : transparent;
                             Text {
@@ -1510,7 +1514,7 @@ export component AppWindow inherits Window {
                         }
                         if root.library-view == 1: Rectangle {
                             width: 176px;
-                            height: 28px;
+                            height: Tokens.control-height;
                             border-radius: 7px;
                             background: sort-touch.has-hover ? Tokens.sidebar-selection : transparent;
                             Text {
@@ -1573,7 +1577,7 @@ export component AppWindow inherits Window {
                 }
                 if root.library-view == 0 && root.column-browser && !root.disc-open && !root.cover-flow: ColumnBrowser {
                     horizontal-stretch: 1;
-                    height: 176px;
+                    height: 176px + 60px * (Math.max(1.0, root.text-scale) - 1.0);
                     genres: root.browser-genres;
                     artists: root.browser-artists;
                     albums: root.browser-albums;
@@ -2209,19 +2213,21 @@ export component AppWindow inherits Window {
     // outside the sidebar without the table covering the last part of the text.
     if root.tooltip-text != "": Rectangle {
         x: Tokens.sidebar-width + 4px;
-        y: Math.min(root.tooltip-y, root.height - 26px);
+        y: Math.min(root.tooltip-y, root.height - Tokens.row-height);
         width: tip-text.preferred-width + 16px;
-        height: 22px;
+        height: Tokens.row-height;
         background: Tokens.tooltip-background;
         border-width: 1px;
         border-color: Tokens.tooltip-border;
-        border-radius: 3px;
+        border-radius: 4px;
         tip-text := Text {
             x: 8px;
-            y: 1px;
+            y: 0px;
+            width: parent.width - 16px;
+            height: parent.height;
             text: root.tooltip-text;
             color: Tokens.tooltip-ink;
-            font-size: 12px;
+            font-size: Tokens.body-font-size;
             vertical-alignment: center;
         }
     }
