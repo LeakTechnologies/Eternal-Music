@@ -1029,21 +1029,21 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(add_artist_text(&mut info, "Guest; Second").unwrap(), 2);
-        assert_eq!(info.artist.as_str(), "Lead;Second;Guest");
+        assert_eq!(info.artist.as_str(), "Lead;Guest;Second");
         assert_eq!(
             info.display_artist.as_str(),
-            "Lead \u{00b7} Second \u{00b7} Guest"
+            "Lead \u{00b7} Guest \u{00b7} Second"
         );
         assert_eq!(artist_chip_strings(&info).len(), 3);
         assert!(toggle_artist_role(&mut info, 2));
-        assert_eq!(info.artist.as_str(), "Lead;Second;feat. Guest");
+        assert_eq!(info.artist.as_str(), "Lead;Guest;feat. Second");
         assert_eq!(
             info.display_artist.as_str(),
-            "Lead \u{00b7} Second feat. Guest"
+            "Lead \u{00b7} Guest feat. Second"
         );
         assert!(remove_artist_chip(&mut info, 1));
-        assert_eq!(info.artist.as_str(), "Lead;feat. Guest");
-        assert_eq!(artist_chip_strings(&info), vec!["Lead", "feat. Guest"]);
+        assert_eq!(info.artist.as_str(), "Lead;feat. Second");
+        assert_eq!(artist_chip_strings(&info), vec!["Lead", "feat. Second"]);
 
         assert_eq!(
             add_album_artist_text(&mut info, "Second; Ang\u{00e8}le").unwrap(),
