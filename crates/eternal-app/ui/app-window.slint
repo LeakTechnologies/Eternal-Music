@@ -125,7 +125,7 @@ component PlayerStars inherits Rectangle {
         accessible-action-default => { root.requested(star + 1); }
         Text {
             text: star < root.rating ? "★" : "☆";
-            color: star < root.rating ? #f2f2f2 : #ffffff88;
+            color: star < root.rating ? #f2f2f2 : #f2f2f2cc;
             font-size: 12px;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -1054,12 +1054,26 @@ export component AppWindow inherits Window {
                             // A neutral, artwork-brightness-driven scrim protects
                             // the text and seek strip. It is black rather than a
                             // theme role so the field never picks up window chrome.
+                            // Fade in behind the cover and reach full strength
+                            // before the text column, so the title never sits over
+                            // an unprotected bright field.
                             Rectangle {
                                 width: parent.width;
                                 height: parent.height;
-                                background: @linear-gradient(90deg, #00000000 0%, #000000 24%, #000000 100%);
                                 opacity: root.has-now-playing ? root.player-lava-scrim : 0;
                                 animate opacity { duration: root.reduce-motion ? 0ms : 160ms; easing: ease-out; }
+                                Rectangle {
+                                    x: 44px;
+                                    width: 20px;
+                                    height: parent.height;
+                                    background: @linear-gradient(90deg, #00000000 0%, #000000 100%);
+                                }
+                                Rectangle {
+                                    x: 64px;
+                                    width: Math.max(0px, parent.width - 64px);
+                                    height: parent.height;
+                                    background: #000000;
+                                }
                             }
                             player-display-touch := TouchArea {
                                 width: parent.width;
@@ -1165,7 +1179,7 @@ export component AppWindow inherits Window {
                                             // other out of the LCD.
                                             width: root.compact-player ? 92px : 132px;
                                             text: root.now-quality;
-                                            color: #ffffffb8;
+                                            color: #f2f2f2;
                                             font-size: 9px;
                                             horizontal-alignment: TextHorizontalAlignment.right;
                                             vertical-alignment: center;

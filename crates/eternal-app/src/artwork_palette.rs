@@ -113,9 +113,11 @@ pub fn from_cover(path: &Path) -> Option<ArtworkAccent> {
         if palette.len() == 7 {
             break;
         }
-        // Deep hair and fur tones would turn the small field into charcoal.
-        // Keep the sleeve's hue through its lighter, coloured regions instead.
-        if relative_luminance(colour[0], colour[1], colour[2]) < 0.22 {
+        // Keep the sleeve's hue through its dominant dark coloured regions,
+        // not just its brightest accent. Near-black noise and neutral shadows
+        // stay out; `field_colour` lifts the retained hues without washing
+        // them to grey.
+        if saturation(*colour) < 0.12 || colour[0].max(colour[1]).max(colour[2]) < 24 {
             continue;
         }
         push_colour(&mut palette, *colour);
@@ -166,8 +168,15 @@ fn saturation(colour: [u8; 3]) -> f32 {
 
 fn field_colour(colour: [u8; 3]) -> [u8; 3] {
     let luminance = relative_luminance(colour[0], colour[1], colour[2]);
-    let lift = if luminance < 0.24 { 0.40 } else { 0.12 };
-    let softened = blend_toward_white((colour[0], colour[1], colour[2]), lift);
+    let peak = colour[0].max(colour[1]).max(colour[2]);
+    if luminance < 0.18 && peak > 0 {
+        // Lift dark cover tones by scaling their channels together. Blending
+        // toward white desaturates purple/blue/red covers into grey-lilac and
+        // is why a vivid cover could collapse to a pale yellow wash.
+        let scale = 190.0 / peak as f32;
+        return colour.map(|channel| (channel as f32 * scale).round().clamp(0.0, 255.0) as u8);
+    }
+    let softened = blend_toward_white((colour[0], colour[1], colour[2]), 0.12);
     [softened.0, softened.1, softened.2]
 }
 
@@ -244,6 +253,45 @@ mod tests {
                 .iter()
                 .any(|colour| { relative_luminance(colour[0], colour[1], colour[2]) > 0.55 }),
             "the field keeps a pale artwork tone"
+        );
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_dark_coloured_cover_keeps_its_hue_in_the_field() {
+        let path =
+            std::env::temp_dir().join(format!("eternal-palette-dark-{}.png", std::process::id()));
+        let mut image = RgbaImage::new(16, 16);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = if y < 2 && x > 4 && x < 12 {
+                Rgba([246, 198, 44, 255])
+            } else {
+                match (x / 8, y / 8) {
+                    (0, 0) => Rgba([42, 8, 96, 255]),
+                    (1, 0) => Rgba([24, 4, 52, 255]),
+                    (0, 1) => Rgba([120, 12, 72, 255]),
+                    _ => Rgba([18, 2, 34, 255]),
+                }
+            };
+        }
+        image.save(&path).unwrap();
+        let accent = from_cover(&path).expect("a dark purple cover has a palette");
+        assert!(
+            accent.palette.iter().any(|colour| {
+                colour[2] > colour[0] && colour[2] > colour[1] && saturation(*colour) > 0.35
+            }),
+            "the field preserves the cover's dominant purple/blue hue: {:?}",
+            accent.palette
+        );
+        assert!(
+            accent
+                .palette
+                .iter()
+                .filter(|colour| saturation(**colour) > 0.3)
+                .count()
+                >= 3,
+            "the field keeps several saturated cover tones: {:?}",
+            accent.palette
         );
         let _ = std::fs::remove_file(path);
     }
