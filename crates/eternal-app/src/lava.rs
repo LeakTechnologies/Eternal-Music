@@ -62,10 +62,12 @@ pub fn themed(accent: [u8; 3], dark: bool) -> [[u8; 3]; 8] {
 /// enough black wash to remain readable.
 const LCD_TEXT: [u8; 3] = [242, 242, 242];
 const LCD_TEXT_CONTRAST: f32 = 4.5;
+// Leave a little headroom for 8-bit compositing and frame-to-frame rounding.
+const LCD_SCRIM_HEADROOM: f32 = 0.1;
 
 fn scrim_for_colours(colours: &[[f32; 3]; 8]) -> f32 {
     let text = relative_luminance(LCD_TEXT);
-    let target = (text + 0.05) / LCD_TEXT_CONTRAST - 0.05;
+    let target = (text + 0.05) / (LCD_TEXT_CONTRAST + LCD_SCRIM_HEADROOM) - 0.05;
     let brightest_at = |alpha: f32| {
         colours
             .iter()
@@ -108,7 +110,7 @@ pub fn scrim_alpha(palette: &[[u8; 3]; 8]) -> f32 {
 pub fn scrim_alpha_for_rgb(pixels: &[u8]) -> f32 {
     let lut = linear_table();
     let text = relative_luminance(LCD_TEXT);
-    let target = (text + 0.05) / LCD_TEXT_CONTRAST - 0.05;
+    let target = (text + 0.05) / (LCD_TEXT_CONTRAST + LCD_SCRIM_HEADROOM) - 0.05;
     let brightest_at = |alpha: f32| {
         let scale = 1.0 - alpha;
         pixels
