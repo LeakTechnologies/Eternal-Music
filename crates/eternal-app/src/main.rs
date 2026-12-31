@@ -5341,21 +5341,33 @@ fn sync_album_grid(window: &AppWindow, view: &LibraryView, requested: Option<(us
             selected_index = total - 1;
             window.set_album_grid_current(selected_index.min(i32::MAX as usize) as i32);
         }
-        if let Some(group) = groups.get(selected_index) {
-            let item = album_grid_item(view, group, window.get_playing_row());
-            window.set_album_grid_selected_has_cover(item.has_cover);
-            window.set_album_grid_selected_cover(item.cover);
-            window.set_album_grid_selected_has_accent(item.has_accent);
-            window.set_album_grid_selected_cover_accent(item.cover_accent);
-            window.set_album_grid_selected_track_count(item.track_count);
-        } else {
-            window.set_album_grid_selected_has_cover(false);
-            window.set_album_grid_selected_cover(slint::Image::default());
-            window.set_album_grid_selected_has_accent(false);
-            window.set_album_grid_selected_cover_accent(slint::Color::default());
-            window.set_album_grid_selected_track_count(0);
-        }
+        publish_album_grid_selected(window, view, groups.get(selected_index));
     });
+}
+
+/// Publish the expanded panel's cover, accent and track count for one album.
+///
+/// Both the full grid sync and the selection-only refresh use this so the
+/// panel header can never keep the previous album's artwork or palette.
+fn publish_album_grid_selected(
+    window: &AppWindow,
+    view: &LibraryView,
+    group: Option<&view::AlbumGroup>,
+) {
+    if let Some(group) = group {
+        let item = album_grid_item(view, group, window.get_playing_row());
+        window.set_album_grid_selected_has_cover(item.has_cover);
+        window.set_album_grid_selected_cover(item.cover);
+        window.set_album_grid_selected_has_accent(item.has_accent);
+        window.set_album_grid_selected_cover_accent(item.cover_accent);
+        window.set_album_grid_selected_track_count(item.track_count);
+    } else {
+        window.set_album_grid_selected_has_cover(false);
+        window.set_album_grid_selected_cover(slint::Image::default());
+        window.set_album_grid_selected_has_accent(false);
+        window.set_album_grid_selected_cover_accent(slint::Color::default());
+        window.set_album_grid_selected_track_count(0);
+    }
 }
 
 fn album_grid_tracks(
@@ -5771,6 +5783,7 @@ fn refresh_album_grid_panel(window: &AppWindow, view: &LibraryView) {
     };
     let current_group = groups.get(current);
     window.set_album_grid_current(current as i32);
+    publish_album_grid_selected(window, view, current_group);
     let album_lava: Vec<slint::Color> = current_group
         .and_then(|group| cover_flow_track_id(view, group))
         .and_then(|id| view.album_cover_accents.get(&id))
@@ -15225,6 +15238,74 @@ mod tests {
             window.set_playing(true);
             window.window().set_size(slint::PhysicalSize::new(700, 600));
             render(700, 600, "player-narrow-dark.png");
+        }
+
+        // Switching the expanded album must update the panel's own cover and
+        // palette, not only its title and track rows.
+        let mut library = eternal_core::Library::default();
+        for (id, album) in [(TrackId(1), "Alpha"), (TrackId(2), "Beta")] {
+            library.add_track(eternal_core::Track {
+                track_id: id,
+                name: Some(format!("{album} track")),
+                artist: Some("Sample Artist".into()),
+                album: Some(album.into()),
+                artwork_count: Some(1),
+                ..Default::default()
+            });
+        }
+        let covers: Vec<_> = [("eternal-panel-a", 64u32), ("eternal-panel-b", 96u32)]
+            .into_iter()
+            .map(|(name, edge)| {
+                let path = std::env::temp_dir().join(format!("{name}-{}.png", std::process::id()));
+                let image =
+                    image::RgbImage::from_fn(edge, edge, |x, y| image::Rgb([x as u8, y as u8, 80]));
+                image.save(&path).unwrap();
+                path
+            })
+            .collect();
+        let accents = [
+            artwork_palette::ArtworkAccent {
+                accent: (10, 20, 30),
+                ink: (255, 255, 255),
+                palette: [[10, 20, 30]; 8],
+            },
+            artwork_palette::ArtworkAccent {
+                accent: (200, 100, 50),
+                ink: (0, 0, 0),
+                palette: [[200, 100, 50]; 8],
+            },
+        ];
+        let mut view = LibraryView::default();
+        view.replace(library);
+        view.presentation = view::LibraryPresentation::Albums;
+        view.rebuild();
+        for ((id, path), accent) in [TrackId(1), TrackId(2)]
+            .into_iter()
+            .zip(covers.iter())
+            .zip(accents)
+        {
+            view.album_cover_paths.insert(id, Some(path.clone()));
+            view.album_cover_accents.insert(id, accent);
+        }
+        view.album_grid_index = 0;
+        refresh_album_grid_panel(&window, &view);
+        let first_cover = window.get_album_grid_selected_cover();
+        assert_eq!(
+            window.get_album_grid_selected_cover_accent(),
+            slint::Color::from_rgb_u8(10, 20, 30)
+        );
+        view.album_grid_index = 1;
+        refresh_album_grid_panel(&window, &view);
+        assert_eq!(window.get_album_grid_title(), "Beta");
+        assert_eq!(
+            window.get_album_grid_selected_cover_accent(),
+            slint::Color::from_rgb_u8(200, 100, 50)
+        );
+        assert!(window.get_album_grid_selected_has_cover());
+        assert_ne!(window.get_album_grid_selected_cover(), first_cover);
+        assert_eq!(window.get_album_grid_selected_track_count(), 1);
+        for path in covers {
+            let _ = std::fs::remove_file(path);
         }
     }
 
