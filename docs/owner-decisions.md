@@ -447,21 +447,24 @@ a neutral fallback, and only a track without artwork falls back to neutral.
 
 Regression guard: `tests::player_bar_lava_follows_playing_track_not_view_palette`.
 
-## OD-045 - Editable Get Info performer chips
+## OD-045 - Editable Get Info Artist token editor
 
-Get Info performer chips are editable in the draft. Each performer chip in the
-Artist and Album Artist sections can be removed, and both sections offer an
-"Add performer" field with a "Featured guest" option so a missing featured or
-supporting credit can be tagged without opening raw tags. Each credit section
-stays on one compact row (label, chips, inline add field, Featured guest and
-Add button) rather than stacking separate chip, input and action rows.
-Featured guests use the canonical raw `feat.` form; equal performers use the
-documented semicolon separator. The panel displays the credit's display text, never a raw semicolon.
-Duplicate or semicolon-containing performer names are rejected with a visible
-message, and changes save with OK through the normal library metadata edit path.
+Get Info presents Artist and Album Artist with the same reusable single-line
+token editor: the field label sits above wrapping chips, and an inline text
+input with a plus button shares that token row. Typing one or more names
+(`Dua Lipa; Angèle`) turns each semicolon-separated name into an individual
+chip; a leading `feat.`/`ft.`/`featuring` marker creates a featured guest chip.
+Each chip has a remove control and a small role control that toggles featured
+guest status without changing the underlying artist identity. There is no
+permanent full-width add field, separate Featured guest row or disabled Add
+button. Raw Artist and Album Artist values remain editable under Edit raw tags,
+and the panel displays the credit's display text, never a raw semicolon.
+Duplicate names are skipped, errors are shown in the draft status, and changes
+save with OK through the normal library metadata edit path without changing
+raw tag persistence or migration behaviour.
 
-Regression guard: `get_info::tests::performer_chips_can_add_featured_and_remove_entries`
-and `get_info::tests::artist_and_album_artist_performer_editors_update_the_draft`.
+Regression guard: `get_info::tests::artists_text_splits_into_chips_and_featured_guests`
+and `get_info::tests::artist_and_album_artist_share_the_inline_token_editor_contract`.
 ## OD-046 - Separate platform version tracks and build codes
 
 Android phone and Android TV share the single APK version track (current
@@ -515,3 +518,17 @@ exports/logs/URLs, and are not sent to external scrobble providers unless a
 provider requires a specific field. Regression tests must cover two mobile
 devices, desktop-local attribution, a paired desktop client on the network,
 rename-with-historical-snapshot preservation and private/redacted reporting.
+
+## OD-048 - Collaboration credit style in Get Info Sorting
+
+The Get Info Sorting tab controls presentation of equal-billed collaborator
+credits: middle dot (`·`, default), `x`, `&`, or `+`, with a "Credited as"
+preview. For example, a track whose artists are Dua Lipa and Angèle can be
+credited as "Dua Lipa x Angèle". This is display-only: raw tags, XML, Artist
+and Album Artist identities, and featured roles stay canonical, and the choice
+is stored as an explicit user credit correction in the artist-credits sidecar
+for that recording.
+
+Regression guard: `artist_credits::tests::collaborator_separator_changes_only_presentation_join`,
+`get_info::tests::collaboration_style_changes_display_credit` and
+`credit_enrich::tests::user_credit_override_preserves_resolver_entries_and_wins`.
