@@ -409,6 +409,280 @@ impl ArtistPortraitSource for LastFmPortraits {
     }
 }
 
+const WIKIPEDIA_API_HOST: &str = "en.wikipedia.org";
+const MUSICBRAINZ_API_HOST: &str = "musicbrainz.org";
+const FANART_API_HOST: &str = "webservice.fanart.tv";
+const FANART_KEY_ENV: &str = "ETERNAL_FANART_API_KEY";
+const WIKIPEDIA_SOURCE: &str = "Wikipedia/Wikimedia Commons";
+const FANART_SOURCE: &str = "Fanart.tv";
+
+fn load_provider_cache(dir: &Option<PathBuf>) -> HashMap<String, CacheEntry> {
+    dir.as_deref()
+        .map(|dir| dir.join("index.json"))
+        .and_then(|path| std::fs::read(path).ok())
+        .and_then(|bytes| serde_json::from_slice::<CacheFile>(&bytes).ok())
+        .map(|file| file.portraits)
+        .unwrap_or_default()
+}
+
+fn save_provider_cache(dir: &Option<PathBuf>, cache: &Mutex<HashMap<String, CacheEntry>>) {
+    let Some(dir) = dir else {
+        return;
+    };
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    let file = CacheFile {
+        portraits: cache.lock().map(|cache| cache.clone()).unwrap_or_default(),
+    };
+    if let Ok(bytes) = serde_json::to_vec(&file) {
+        let _ = std::fs::write(dir.join("index.json"), bytes);
+    }
+}
+
+fn remember_provider_entry(
+    cache: &Mutex<HashMap<String, CacheEntry>>,
+    dir: &Option<PathBuf>,
+    key: String,
+    entry: CacheEntry,
+) {
+    if let Ok(mut cache) = cache.lock() {
+        cache.insert(key, entry);
+    }
+    save_provider_cache(dir, cache);
+}
+
+fn remember_provider_miss(
+    cache: &Mutex<HashMap<String, CacheEntry>>,
+    dir: &Option<PathBuf>,
+    key: String,
+) {
+    remember_provider_entry(
+        cache,
+        dir,
+        key,
+        CacheEntry {
+            file: None,
+            mime: None,
+            fetched_at_epoch_seconds: now_epoch(),
+            bytes: None,
+        },
+    );
+}
+
+fn cached_provider_portrait(
+    dir: &Option<PathBuf>,
+    entry: &CacheEntry,
+    source: &'static str,
+) -> Option<ArtistPortrait> {
+    let file = entry.file.as_deref()?;
+    let directory = dir.as_deref()?;
+    let bytes = std::fs::read(directory.join(file)).ok()?;
+    Some(ArtistPortrait {
+        bytes: Arc::new(bytes.clone()),
+        mime: image_mime(&bytes).unwrap_or("image/jpeg"),
+        source: source.to_owned(),
+    })
+}
+
+fn store_provider_portrait(
+    cache: &Mutex<HashMap<String, CacheEntry>>,
+    dir: &Option<PathBuf>,
+    key: String,
+    bytes: Vec<u8>,
+    mime: &'static str,
+    source: &'static str,
+) -> Option<ArtistPortrait> {
+    let bytes = Arc::new(bytes);
+    let file = dir.as_deref().and_then(|dir| {
+        if std::fs::create_dir_all(dir).is_err() {
+            return None;
+        }
+        let file = format!("{}.{}", stable_key(&key), extension(mime));
+        std::fs::write(dir.join(&file), bytes.as_ref()).ok()?;
+        Some(file)
+    });
+    remember_provider_entry(
+        cache,
+        dir,
+        key,
+        CacheEntry {
+            file,
+            mime: Some(mime.to_owned()),
+            fetched_at_epoch_seconds: now_epoch(),
+            bytes: Some(bytes.clone()),
+        },
+    );
+    Some(ArtistPortrait {
+        bytes,
+        mime,
+        source: source.to_owned(),
+    })
+}
+
+/// Keyless fallback: the lead image of the artist's English Wikipedia page,
+/// downloaded from Wikimedia. Only an exact page title (after redirects) is
+/// accepted so a similarly named song or unrelated person cannot claim the
+/// artist portrait slot.
+pub struct WikipediaPortraits {
+    cache: Mutex<HashMap<String, CacheEntry>>,
+    cache_dir: Option<PathBuf>,
+}
+
+impl WikipediaPortraits {
+    fn new() -> Self {
+        let cache_dir = crate::state::config_root()
+            .map(|root| root.join("Eternal").join("wikipedia-portraits"));
+        let cache = load_provider_cache(&cache_dir);
+        Self {
+            cache: Mutex::new(cache),
+            cache_dir,
+        }
+    }
+
+    fn fetch(&self, key: String, artist: &str) -> Option<ArtistPortrait> {
+        let Some(url) = lookup_wikipedia_image_url(artist) else {
+            remember_provider_miss(&self.cache, &self.cache_dir, key);
+            return None;
+        };
+        let Some((bytes, mime)) = fetch_wikimedia_image(&url) else {
+            return None;
+        };
+        store_provider_portrait(
+            &self.cache,
+            &self.cache_dir,
+            key,
+            bytes,
+            mime,
+            WIKIPEDIA_SOURCE,
+        )
+    }
+}
+
+impl ArtistPortraitSource for WikipediaPortraits {
+    fn lookup(&self, artist: &str, allow_fetch: bool) -> Option<ArtistPortrait> {
+        let display = artist.trim();
+        if display.is_empty() {
+            return None;
+        }
+        let key = display.to_lowercase();
+        let cached = self
+            .cache
+            .lock()
+            .ok()
+            .and_then(|cache| cache.get(&key).cloned());
+        if let Some(entry) = &cached {
+            let ttl = if entry.file.is_some() {
+                PORTRAIT_TTL
+            } else {
+                NOT_FOUND_TTL
+            };
+            let fresh = now_epoch().saturating_sub(entry.fetched_at_epoch_seconds) < ttl.as_secs();
+            if fresh || !allow_fetch {
+                return cached_provider_portrait(&self.cache_dir, entry, WIKIPEDIA_SOURCE);
+            }
+        }
+        if !allow_fetch {
+            return cached.as_ref().and_then(|entry| {
+                cached_provider_portrait(&self.cache_dir, entry, WIKIPEDIA_SOURCE)
+            });
+        }
+        self.fetch(key, display).or_else(|| {
+            cached.as_ref().and_then(|entry| {
+                cached_provider_portrait(&self.cache_dir, entry, WIKIPEDIA_SOURCE)
+            })
+        })
+    }
+}
+
+/// Optional free-tier Fanart.tv provider. It resolves an exact MusicBrainz
+/// artist ID first, then picks the most-liked square `artistthumb`.
+pub struct FanartTvPortraits {
+    api_key: String,
+    cache: Mutex<HashMap<String, CacheEntry>>,
+    cache_dir: Option<PathBuf>,
+}
+
+impl FanartTvPortraits {
+    fn new() -> Self {
+        let api_key = std::env::var(FANART_KEY_ENV)
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .unwrap_or_default();
+        let cache_dir =
+            crate::state::config_root().map(|root| root.join("Eternal").join("fanart-portraits"));
+        let cache = load_provider_cache(&cache_dir);
+        Self {
+            api_key,
+            cache: Mutex::new(cache),
+            cache_dir,
+        }
+    }
+
+    fn fetch(&self, key: String, artist: &str) -> Option<ArtistPortrait> {
+        let Some(mbid) = lookup_musicbrainz_artist_id(artist) else {
+            remember_provider_miss(&self.cache, &self.cache_dir, key);
+            return None;
+        };
+        let Some(url) = lookup_fanart_image_url(&self.api_key, &mbid) else {
+            remember_provider_miss(&self.cache, &self.cache_dir, key);
+            return None;
+        };
+        let Some((bytes, mime)) = fetch_fanart_image(&url) else {
+            return None;
+        };
+        store_provider_portrait(
+            &self.cache,
+            &self.cache_dir,
+            key,
+            bytes,
+            mime,
+            FANART_SOURCE,
+        )
+    }
+}
+
+impl ArtistPortraitSource for FanartTvPortraits {
+    fn lookup(&self, artist: &str, allow_fetch: bool) -> Option<ArtistPortrait> {
+        let display = artist.trim();
+        if display.is_empty() {
+            return None;
+        }
+        let key = display.to_lowercase();
+        let cached = self
+            .cache
+            .lock()
+            .ok()
+            .and_then(|cache| cache.get(&key).cloned());
+        if let Some(entry) = &cached {
+            let ttl = if entry.file.is_some() {
+                PORTRAIT_TTL
+            } else {
+                NOT_FOUND_TTL
+            };
+            let fresh = now_epoch().saturating_sub(entry.fetched_at_epoch_seconds) < ttl.as_secs();
+            if fresh || !allow_fetch {
+                return cached_provider_portrait(&self.cache_dir, entry, FANART_SOURCE);
+            }
+        }
+        if !allow_fetch {
+            return cached
+                .as_ref()
+                .and_then(|entry| cached_provider_portrait(&self.cache_dir, entry, FANART_SOURCE));
+        }
+        if self.api_key.trim().is_empty() {
+            return cached
+                .as_ref()
+                .and_then(|entry| cached_provider_portrait(&self.cache_dir, entry, FANART_SOURCE));
+        }
+        self.fetch(key, display).or_else(|| {
+            cached
+                .as_ref()
+                .and_then(|entry| cached_provider_portrait(&self.cache_dir, entry, FANART_SOURCE))
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct LocalPortraitEntry {
     file: String,
@@ -554,11 +828,14 @@ pub fn shared_local_portrait_revision() -> u64 {
     shared_local_overrides().revision.load(Ordering::SeqCst)
 }
 
-/// The product priority: explicit local override, TheAudioDB's square 700 px
-/// image, then Last.fm.
+/// The product priority: explicit local override, TheAudioDB, the keyless
+/// Wikipedia/Wikimedia page image, optional Fanart.tv (when a free user API
+/// key is configured), then Last.fm.
 pub struct AudioDbFirstPortraits {
     local: Arc<LocalPortraitOverrides>,
     audio_db: Arc<TheAudioDbPortraits>,
+    wikipedia: Arc<WikipediaPortraits>,
+    fanart: Arc<FanartTvPortraits>,
     lastfm: Arc<LastFmPortraits>,
 }
 
@@ -567,6 +844,8 @@ impl ArtistPortraitSource for AudioDbFirstPortraits {
         self.local
             .lookup(artist)
             .or_else(|| self.audio_db.lookup(artist, allow_fetch))
+            .or_else(|| self.wikipedia.lookup(artist, allow_fetch))
+            .or_else(|| self.fanart.lookup(artist, allow_fetch))
             .or_else(|| self.lastfm.lookup(artist, allow_fetch))
     }
 }
@@ -578,6 +857,8 @@ pub fn shared_audio_db_first() -> Arc<dyn ArtistPortraitSource> {
             Arc::new(AudioDbFirstPortraits {
                 local: shared_local_overrides(),
                 audio_db: shared(),
+                wikipedia: Arc::new(WikipediaPortraits::new()),
+                fanart: Arc::new(FanartTvPortraits::new()),
                 lastfm: Arc::new(LastFmPortraits::new()),
             })
         })
@@ -738,6 +1019,171 @@ pub fn shared_backdrops() -> Arc<dyn ArtistBackdropSource> {
     BACKDROPS
         .get_or_init(|| Arc::new(TheAudioDbBackdrops::new()))
         .clone()
+}
+
+fn parse_wikipedia_page_image(body: &str) -> Option<String> {
+    let root: serde_json::Value = serde_json::from_str(body).ok()?;
+    let page = root.get("query")?.get("pages")?.as_array()?.first()?;
+    if page.get("missing").is_some() {
+        return None;
+    }
+    ["thumbnail", "original"].iter().find_map(|key| {
+        page.get(*key)?
+            .get("source")?
+            .as_str()
+            .map(str::trim)
+            .filter(|url| !url.is_empty())
+            .map(str::to_owned)
+    })
+}
+
+fn lookup_wikipedia_image_url(artist: &str) -> Option<String> {
+    let path = format!(
+        "/w/api.php?action=query&titles={}&prop=pageimages&piprop=thumbnail%7Coriginal&pithumbsize=512&redirects=1&format=json&formatversion=2",
+        encode(artist)
+    );
+    let response = eternal_windows::http::get(
+        WIKIPEDIA_API_HOST,
+        &path,
+        &[("User-Agent", USER_AGENT)],
+        eternal_windows::http::DEFAULT_LIMIT,
+    )
+    .ok()?;
+    if !response.is_success() {
+        return None;
+    }
+    let body = String::from_utf8(response.body).ok()?;
+    parse_wikipedia_page_image(&body)
+}
+
+fn wikimedia_parts(url: &str) -> Option<(&str, String)> {
+    let rest = url.strip_prefix("https://")?;
+    let (host, path) = rest.split_once('/')?;
+    if host.is_empty() || path.is_empty() {
+        return None;
+    }
+    if host != "wikimedia.org" && !host.ends_with(".wikimedia.org") {
+        return None;
+    }
+    Some((host, format!("/{path}")))
+}
+
+fn fetch_wikimedia_image(image_url: &str) -> Option<(Vec<u8>, &'static str)> {
+    let (host, path) = wikimedia_parts(image_url)?;
+    let response =
+        eternal_windows::http::get(host, &path, &[("User-Agent", USER_AGENT)], IMAGE_LIMIT).ok()?;
+    if !response.is_success() || response.body.is_empty() {
+        return None;
+    }
+    let mime = image_mime(&response.body)?;
+    Some((response.body, mime))
+}
+
+fn parse_musicbrainz_artist_id(body: &str, artist: &str) -> Option<String> {
+    let root: serde_json::Value = serde_json::from_str(body).ok()?;
+    let wanted = artist.trim().to_lowercase();
+    root.get("artists")?
+        .as_array()?
+        .iter()
+        .find(|entry| {
+            entry
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .map(|name| name.trim().to_lowercase() == wanted)
+                .unwrap_or(false)
+        })
+        .and_then(|entry| entry.get("id"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+}
+
+fn lookup_musicbrainz_artist_id(artist: &str) -> Option<String> {
+    let path = format!(
+        "/ws/2/artist/?query=artist%3A{}&fmt=json&limit=5",
+        encode(artist)
+    );
+    let response = eternal_windows::http::get(
+        MUSICBRAINZ_API_HOST,
+        &path,
+        &[("User-Agent", USER_AGENT)],
+        eternal_windows::http::DEFAULT_LIMIT,
+    )
+    .ok()?;
+    if !response.is_success() {
+        return None;
+    }
+    let body = String::from_utf8(response.body).ok()?;
+    parse_musicbrainz_artist_id(&body, artist)
+}
+
+fn parse_fanart_portrait_url(body: &str) -> Option<String> {
+    let root: serde_json::Value = serde_json::from_str(body).ok()?;
+    let thumbs = root.get("artistthumb")?.as_array()?;
+    thumbs
+        .iter()
+        .max_by_key(|entry| {
+            entry
+                .get("likes")
+                .and_then(|value| {
+                    value
+                        .as_u64()
+                        .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
+                })
+                .unwrap_or(0)
+        })
+        .and_then(|entry| entry.get("url"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+        .map(str::to_owned)
+}
+
+fn lookup_fanart_image_url(api_key: &str, musicbrainz_id: &str) -> Option<String> {
+    if api_key.trim().is_empty() || musicbrainz_id.trim().is_empty() {
+        return None;
+    }
+    let path = format!(
+        "/v3/music/{}?api_key={}",
+        encode(musicbrainz_id.trim()),
+        encode(api_key.trim())
+    );
+    let response = eternal_windows::http::get(
+        FANART_API_HOST,
+        &path,
+        &[("User-Agent", USER_AGENT)],
+        eternal_windows::http::DEFAULT_LIMIT,
+    )
+    .ok()?;
+    if !response.is_success() {
+        return None;
+    }
+    let body = String::from_utf8(response.body).ok()?;
+    parse_fanart_portrait_url(&body)
+}
+
+fn fanart_parts(url: &str) -> Option<(&str, String)> {
+    let rest = url.strip_prefix("https://")?;
+    let (host, path) = rest.split_once('/')?;
+    if host.is_empty() || path.is_empty() {
+        return None;
+    }
+    if host != "fanart.tv" && !host.ends_with(".fanart.tv") {
+        return None;
+    }
+    Some((host, format!("/{path}")))
+}
+
+fn fetch_fanart_image(image_url: &str) -> Option<(Vec<u8>, &'static str)> {
+    let (host, path) = fanart_parts(image_url)?;
+    let response =
+        eternal_windows::http::get(host, &path, &[("User-Agent", USER_AGENT)], IMAGE_LIMIT).ok()?;
+    if !response.is_success() || response.body.is_empty() {
+        return None;
+    }
+    let mime = image_mime(&response.body)?;
+    Some((response.body, mime))
 }
 
 fn fetch_lastfm_image(image_url: &str) -> Option<(Vec<u8>, &'static str)> {
@@ -1068,6 +1514,118 @@ mod tests {
     fn stable_cache_names_do_not_depend_on_process_randomness() {
         assert_eq!(stable_key("kraftwerk"), stable_key("kraftwerk"));
         assert_ne!(stable_key("kraftwerk"), stable_key("neu!"));
+    }
+
+    #[test]
+    fn wikipedia_page_image_prefers_thumbnail_and_ignores_missing_pages() {
+        let body = r#"{"query":{"pages":[{"title":"Aespa","thumbnail":{"source":"https://thumb.wikimedia.org/a.jpg/512px.jpg","width":512,"height":512},"original":{"source":"https://upload.wikimedia.org/a.jpg"}}],"redirects":[{"from":"aespa","to":"Aespa"}]}}"#;
+        assert_eq!(
+            parse_wikipedia_page_image(body).as_deref(),
+            Some("https://thumb.wikimedia.org/a.jpg/512px.jpg")
+        );
+        let original_only = r#"{"query":{"pages":[{"title":"Solo","original":{"source":"https://upload.wikimedia.org/solo.jpg"}}]}}"#;
+        assert_eq!(
+            parse_wikipedia_page_image(original_only).as_deref(),
+            Some("https://upload.wikimedia.org/solo.jpg")
+        );
+        let missing = r#"{"query":{"pages":[{"title":"Nobody","missing":true}]}}"#;
+        assert_eq!(parse_wikipedia_page_image(missing), None);
+        assert_eq!(parse_wikipedia_page_image("not json"), None);
+    }
+
+    #[test]
+    fn wikimedia_image_urls_are_limited_to_wikimedia_hosts() {
+        assert_eq!(
+            wikimedia_parts(
+                "https://thumb.wikimedia.org/wikipedia/commons/thumb/a.jpg/512px-a.jpg"
+            ),
+            Some((
+                "thumb.wikimedia.org",
+                "/wikipedia/commons/thumb/a.jpg/512px-a.jpg".to_owned()
+            ))
+        );
+        assert_eq!(
+            wikimedia_parts("https://upload.wikimedia.org/wikipedia/commons/a.jpg"),
+            Some((
+                "upload.wikimedia.org",
+                "/wikipedia/commons/a.jpg".to_owned()
+            ))
+        );
+        assert_eq!(
+            wikimedia_parts("https://wikimedia.org.evil.example/a.jpg"),
+            None
+        );
+        assert_eq!(wikimedia_parts("http://upload.wikimedia.org/a.jpg"), None);
+    }
+
+    #[test]
+    fn musicbrainz_artist_resolution_requires_an_exact_name() {
+        let body = r#"{"artists":[{"id":"11111111-1111-1111-1111-111111111111","name":"aespa","score":100},{"id":"22222222-2222-2222-2222-222222222222","name":"Aespa Tribute","score":60}]}"#;
+        assert_eq!(
+            parse_musicbrainz_artist_id(body, "AESPA").as_deref(),
+            Some("11111111-1111-1111-1111-111111111111")
+        );
+        assert_eq!(
+            parse_musicbrainz_artist_id(body, "aespa tribute").as_deref(),
+            Some("22222222-2222-2222-2222-222222222222")
+        );
+        assert_eq!(parse_musicbrainz_artist_id(body, "aesp"), None);
+        assert_eq!(parse_musicbrainz_artist_id(body, "Different Artist"), None);
+        assert_eq!(parse_musicbrainz_artist_id("not json", "aespa"), None);
+    }
+
+    #[test]
+    fn fanart_portrait_prefers_the_most_liked_thumbnail_and_limits_hosts() {
+        let body = r#"{"artistthumb":[{"url":"https://assets.fanart.tv/low.jpg","likes":"2"},{"url":"https://assets.fanart.tv/best.jpg","likes":"17"}]}"#;
+        assert_eq!(
+            parse_fanart_portrait_url(body).as_deref(),
+            Some("https://assets.fanart.tv/best.jpg")
+        );
+        assert_eq!(parse_fanart_portrait_url("{}"), None);
+        assert_eq!(
+            fanart_parts("https://assets.fanart.tv/fanart/music/id/artistthumb/a.jpg"),
+            Some((
+                "assets.fanart.tv",
+                "/fanart/music/id/artistthumb/a.jpg".to_owned()
+            ))
+        );
+        assert_eq!(fanart_parts("https://fanart.tv.evil.example/a.jpg"), None);
+        assert_eq!(fanart_parts("http://assets.fanart.tv/a.jpg"), None);
+    }
+
+    #[test]
+    fn provider_cache_round_trips_negative_and_image_entries() {
+        let root = std::env::temp_dir().join(format!(
+            "eternal-provider-cache-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let dir = Some(root.clone());
+        let cache = Mutex::new(HashMap::new());
+        remember_provider_miss(&cache, &dir, "nobody".to_owned());
+        let negative = cache.lock().unwrap().get("nobody").cloned().unwrap();
+        assert!(negative.file.is_none());
+        assert!(cached_provider_portrait(&dir, &negative, WIKIPEDIA_SOURCE).is_none());
+
+        let bytes = vec![0xFF, 0xD8, 0xFF, 0x10];
+        let portrait = store_provider_portrait(
+            &cache,
+            &dir,
+            "aespa".to_owned(),
+            bytes.clone(),
+            "image/jpeg",
+            WIKIPEDIA_SOURCE,
+        )
+        .unwrap();
+        assert_eq!(portrait.source, WIKIPEDIA_SOURCE);
+        let entry = cache.lock().unwrap().get("aespa").cloned().unwrap();
+        let cached = cached_provider_portrait(&dir, &entry, WIKIPEDIA_SOURCE).unwrap();
+        assert_eq!(cached.bytes.as_slice(), bytes.as_slice());
+        assert!(root.join("index.json").is_file());
+        std::fs::remove_dir_all(root).ok();
     }
 
     /// Live provider check; run explicitly with

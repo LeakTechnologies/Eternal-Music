@@ -315,6 +315,16 @@ Settings > Library > Album titles controls whether the full player appends the
 release year to the album name. The default is on, matching the existing
 labels; the underlying year metadata is unchanged.
 
+Host portrait resolution is provider-neutral and cached on the desktop. The
+priority is: explicit local override -> TheAudioDB -> Wikipedia/Wikimedia page
+image -> optional Fanart.tv -> Last.fm. Wikipedia needs no key and accepts only
+an exact page title (after redirects) so unrelated pages cannot supply a
+portrait. Fanart.tv is disabled unless `ETERNAL_FANART_API_KEY` is configured
+in the host environment; it resolves the artist by exact MusicBrainz name and
+uses the most-liked `artistthumb`. The public TheAudioDB key remains supported
+for light use with the existing positive/negative cache; personal keys are
+optional.
+
 The earlier visual review remains the internal composition reference.
 
 Keep Eternal's identity and custom icon direction. References inform hierarchy,
