@@ -115,8 +115,10 @@ recording; implement them behind a platform boundary rather than scattering more
 - No Linux credential vault, connected-client/desktop download manager,
   package, desktop entry, app identity, installer or upgrade/uninstall flow
   exists yet.
-- Linux CI runs default-feature checks only: no native FFmpeg decode, real audio
-  output, GUI launch or Fedora packaging validation.
+- Linux CI runs default-feature checks on Ubuntu, and a Fedora 44 job runs the
+  workspace tests with `native-ffmpeg` and publishes a release x86_64 binary
+  artifact. Real audio output, GUI launch and Fedora packaging validation remain
+  separate checks.
 
 ## Tracker map
 
@@ -175,6 +177,17 @@ to available cores. Long work stays off the UI thread; transfers and hashing
 stream in bounded buffers. Measure both idle and loaded memory.
 
 ## Verification log
+
+### 2026-12-30 — Fedora CI build and artifact
+
+- CI job `linux build (Fedora)` runs on Fedora 44 with the documented packages,
+  executes `cargo test --workspace --features eternal-app/native-ffmpeg --locked`,
+  builds `eternal-app` in release mode with `native-ffmpeg`, strips it and
+  uploads `eternal-app-linux-x86_64` with a SHA-256 digest.
+- The pull-request run passed all jobs; the downloaded artifact matched its
+  digest, reported as an x86_64 ELF, and linked system `libavcodec.so.62`,
+  `libavformat.so.62`, `libavutil.so.60`, `libasound.so.2` and
+  `libfontconfig.so.1`.
 
 ### 2026-12-30 — Fedora 44 baseline build (integration branch)
 
