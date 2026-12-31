@@ -2,7 +2,7 @@
 //! Audio-file tag writing remains a separate, explicit operation.
 use crate::{
     album_artwork,
-    ui::{InfoData, InfoPair},
+    ui::{ArtistToken, InfoData, InfoPair},
     view::LibraryView,
 };
 use eternal_core::artist_credits::{ArtistCredits, CreditRole};
@@ -442,41 +442,81 @@ pub fn chips_to_raw_artist(chips: &[String]) -> String {
     raw
 }
 
-/// Add one performer to the editable chip list. Names are trimmed, optional
-/// feature markers are normalized, and duplicates are rejected case-insensitively.
-pub fn add_performer_chip(
-    chips: &mut Vec<String>,
-    name: &str,
-    featured: bool,
-) -> Result<(), String> {
-    let mut name = name.trim();
-    let lower = name.to_ascii_lowercase();
-    for marker in ["feat. ", "feat ", "ft. ", "ft ", "featuring "] {
-        if lower.starts_with(marker) {
-            name = name[marker.len()..].trim();
-            break;
+/// Add one or more artist chips from typed text. Semicolons split the shared
+/// local artist form (`Dua Lipa; Angele`), a leading `feat.`/`ft.`/`featuring`
+/// marker creates a featured guest chip, and names already listed are skipped
+/// case-insensitively. Returns how many chips were added.
+pub fn add_artists_from_text(chips: &mut Vec<String>, text: &str) -> Result<usize, String> {
+    let parts: Vec<&str> = text
+        .split(eternal_core::artist_credits::LOCAL_SEPARATOR)
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() {
+        return Err("Enter an artist name.".into());
+    }
+    let mut added = 0usize;
+    for part in parts {
+        let lower = part.to_ascii_lowercase();
+        let mut name = part;
+        let mut featured = false;
+        for marker in [
+            "featuring ",
+            "feat. ",
+            "feat.",
+            "ft. ",
+            "ft.",
+            "feat ",
+            "ft ",
+        ] {
+            if lower.starts_with(marker) {
+                name = part[marker.len()..].trim();
+                featured = true;
+                break;
+            }
         }
+        if name.is_empty() {
+            continue;
+        }
+        if name.contains(eternal_core::artist_credits::LOCAL_SEPARATOR) {
+            return Err("Artist names cannot contain a semicolon.".into());
+        }
+        if chips.iter().any(|chip| {
+            let (existing, _) = performer_name_from_chip(chip);
+            existing.eq_ignore_ascii_case(name)
+        }) {
+            continue;
+        }
+        chips.push(if featured {
+            format!("feat. {name}")
+        } else {
+            name.to_owned()
+        });
+        added += 1;
     }
+    if added == 0 {
+        return Err("Those artists are already listed.".into());
+    }
+    Ok(added)
+}
+
+/// Toggle one chip between a main collaborator and a featured guest. The
+/// underlying artist name and identity never change.
+pub fn toggle_performer_featured(chips: &mut Vec<String>, index: usize) -> bool {
+    let Some(chip) = chips.get(index) else {
+        return false;
+    };
+    let (name, featured) = performer_name_from_chip(chip);
+    let name = name.to_owned();
     if name.is_empty() {
-        return Err("Enter a performer name.".into());
+        return false;
     }
-    if name.contains(';') {
-        return Err("Performer names cannot contain a semicolon.".into());
-    }
-    if chips.iter().any(|chip| {
-        let (existing, _) = performer_name_from_chip(chip);
-        existing.eq_ignore_ascii_case(name)
-    }) {
-        return Err(format!(
-            "\u{201c}{name}\u{201d} is already listed as a performer."
-        ));
-    }
-    chips.push(if featured {
-        format!("feat. {name}")
+    chips[index] = if featured {
+        name
     } else {
-        name.to_owned()
-    });
-    Ok(())
+        format!("feat. {name}")
+    };
+    true
 }
 
 /// Remove one performer chip by index. Returns whether an entry was removed.
@@ -489,72 +529,166 @@ pub fn remove_performer_chip(chips: &mut Vec<String>, index: usize) -> bool {
     }
 }
 
-fn chip_strings(model: &ModelRc<SharedString>) -> Vec<String> {
-    (0..model.row_count())
-        .filter_map(|index| model.row_data(index))
-        .map(|value| value.to_string())
-        .collect()
+/// Presentation symbols offered in the Sorting tab for equal-billed
+/// collaborator credits.
+pub fn collaboration_style_symbol(style: &str) -> &'static str {
+    match style {
+        "x" => "x",
+        "amp" => "&",
+        "plus" => "+",
+        _ => "\u{00b7}",
+    }
 }
 
-fn chip_model(chips: Vec<String>) -> ModelRc<SharedString> {
+pub fn collaboration_style_for_credits(credits: &ArtistCredits) -> &'static str {
+    for pair in credits.credits.windows(2) {
+        if pair[0].role == CreditRole::Featured || pair[1].role == CreditRole::Featured {
+            continue;
+        }
+        match pair[0].join_phrase.trim() {
+            "x" => return "x",
+            "&" => return "amp",
+            "+" => return "plus",
+            _ => {}
+        }
+    }
+    "dot"
+}
+
+pub fn apply_collaboration_style(credits: &ArtistCredits, style: &str) -> ArtistCredits {
+    credits.with_collaborator_separator(collaboration_style_symbol(style))
+}
+
+fn chip_token(chip: &str) -> ArtistToken {
+    let (name, featured) = performer_name_from_chip(chip);
+    ArtistToken {
+        name: name.to_owned().into(),
+        featured,
+    }
+}
+
+fn chip_tokens(chips: Vec<String>) -> ModelRc<ArtistToken> {
     Rc::new(VecModel::from(
         chips
-            .into_iter()
-            .map(SharedString::from)
+            .iter()
+            .map(|chip| chip_token(chip))
             .collect::<Vec<_>>(),
     ))
     .into()
 }
 
-/// Add a performer to the Artist credit chips and update the draft's raw
-/// Artist and display Artist fields together.
-pub fn add_artist_performer(info: &mut InfoData, name: &str, featured: bool) -> Result<(), String> {
-    let mut chips = chip_strings(&info.artist_chips);
-    add_performer_chip(&mut chips, name, featured)?;
-    let raw = chips_to_raw_artist(&chips);
-    info.display_artist = display_artist_for_raw(&raw).into();
-    info.artist = raw.into();
-    info.artist_chips = chip_model(chips);
-    Ok(())
+fn chip_strings_from_tokens(model: &ModelRc<ArtistToken>) -> Vec<String> {
+    (0..model.row_count())
+        .filter_map(|index| model.row_data(index))
+        .map(|token| {
+            if token.featured {
+                format!("feat. {}", token.name)
+            } else {
+                token.name.to_string()
+            }
+        })
+        .collect()
 }
 
-/// Remove a performer from the Artist credit chips.
-pub fn remove_artist_performer(info: &mut InfoData, index: usize) -> bool {
-    let mut chips = chip_strings(&info.artist_chips);
+pub fn artist_chip_strings(info: &InfoData) -> Vec<String> {
+    chip_strings_from_tokens(&info.artist_chips)
+}
+
+pub fn album_artist_chip_strings(info: &InfoData) -> Vec<String> {
+    chip_strings_from_tokens(&info.album_artist_chips)
+}
+
+fn set_artist_chips(info: &mut InfoData, chips: Vec<String>) {
+    let raw = chips_to_raw_artist(&chips);
+    let credits = ArtistCredits::from_local(&raw);
+    let styled = apply_collaboration_style(&credits, info.collaboration_style.as_str());
+    info.display_artist = if styled.display_credit.trim().is_empty() {
+        display_chip_name(&raw).into()
+    } else {
+        styled.display_credit.into()
+    };
+    info.artist = raw.into();
+    info.artist_chips = chip_tokens(chips);
+}
+
+fn set_album_artist_chips(info: &mut InfoData, chips: Vec<String>) {
+    let raw = chips_to_raw_artist(&chips);
+    info.album_artist = raw.into();
+    info.album_artist_chips = chip_tokens(chips);
+}
+
+/// Add typed artist names to the Artist field and refresh the draft's raw
+/// Artist, display credit and chips together.
+pub fn add_artist_text(info: &mut InfoData, text: &str) -> Result<usize, String> {
+    let mut chips = artist_chip_strings(info);
+    let added = add_artists_from_text(&mut chips, text)?;
+    set_artist_chips(info, chips);
+    Ok(added)
+}
+
+pub fn remove_artist_chip(info: &mut InfoData, index: usize) -> bool {
+    let mut chips = artist_chip_strings(info);
     if !remove_performer_chip(&mut chips, index) {
         return false;
     }
-    let raw = chips_to_raw_artist(&chips);
-    info.display_artist = display_artist_for_raw(&raw).into();
-    info.artist = raw.into();
-    info.artist_chips = chip_model(chips);
+    set_artist_chips(info, chips);
     true
 }
 
-/// Add an Album Artist credit chip and update the draft's raw Album Artist.
-pub fn add_album_artist_performer(
-    info: &mut InfoData,
-    name: &str,
-    featured: bool,
-) -> Result<(), String> {
-    let mut chips = chip_strings(&info.album_artist_chips);
-    add_performer_chip(&mut chips, name, featured)?;
-    let raw = chips_to_raw_artist(&chips);
-    info.album_artist = raw.into();
-    info.album_artist_chips = chip_model(chips);
-    Ok(())
+pub fn toggle_artist_role(info: &mut InfoData, index: usize) -> bool {
+    let mut chips = artist_chip_strings(info);
+    if !toggle_performer_featured(&mut chips, index) {
+        return false;
+    }
+    set_artist_chips(info, chips);
+    true
 }
 
-/// Remove an Album Artist credit chip.
-pub fn remove_album_artist_performer(info: &mut InfoData, index: usize) -> bool {
-    let mut chips = chip_strings(&info.album_artist_chips);
+/// Add typed artist names to Album Artist and refresh its raw tag and chips.
+pub fn add_album_artist_text(info: &mut InfoData, text: &str) -> Result<usize, String> {
+    let mut chips = album_artist_chip_strings(info);
+    let added = add_artists_from_text(&mut chips, text)?;
+    set_album_artist_chips(info, chips);
+    Ok(added)
+}
+
+pub fn remove_album_artist_chip(info: &mut InfoData, index: usize) -> bool {
+    let mut chips = album_artist_chip_strings(info);
     if !remove_performer_chip(&mut chips, index) {
         return false;
     }
-    let raw = chips_to_raw_artist(&chips);
-    info.album_artist = raw.into();
-    info.album_artist_chips = chip_model(chips);
+    set_album_artist_chips(info, chips);
     true
+}
+
+pub fn toggle_album_artist_role(info: &mut InfoData, index: usize) -> bool {
+    let mut chips = album_artist_chip_strings(info);
+    if !toggle_performer_featured(&mut chips, index) {
+        return false;
+    }
+    set_album_artist_chips(info, chips);
+    true
+}
+
+/// Update the presentation-only collaboration separator preview. Raw tags and
+/// the stored artist list are untouched.
+pub fn set_collaboration_style(info: &mut InfoData, style: &str) {
+    let chips = artist_chip_strings(info);
+    let from_chips = chips_to_raw_artist(&chips);
+    let raw = if from_chips.trim().is_empty() {
+        info.artist.to_string()
+    } else {
+        from_chips
+    };
+    let credits = ArtistCredits::from_local(&raw);
+    let styled = apply_collaboration_style(&credits, style);
+    info.display_artist = if styled.display_credit.trim().is_empty() {
+        display_chip_name(&raw).into()
+    } else {
+        styled.display_credit.into()
+    };
+    info.collaboration_style = style.into();
+    info.collaboration_style_custom = true;
 }
 
 fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoData {
@@ -567,18 +701,9 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
     } else {
         display_credits.display_credit.clone()
     };
-    let performer_chips = Rc::new(VecModel::from(
-        performer_chips(track, resolved)
-            .into_iter()
-            .map(SharedString::from)
-            .collect::<Vec<_>>(),
-    ));
-    let album_artist_chips = Rc::new(VecModel::from(
-        album_artist_chips(track)
-            .into_iter()
-            .map(SharedString::from)
-            .collect::<Vec<_>>(),
-    ));
+    let performer_chips = chip_tokens(performer_chips(track, resolved));
+    let album_artist_chips = chip_tokens(album_artist_chips(track));
+    let collaboration_style = collaboration_style_for_credits(display_credits);
     let codec_chips = Rc::new(VecModel::from(
         codec_chips(track)
             .into_iter()
@@ -645,6 +770,8 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
         ]),
         artist_chips: performer_chips.into(),
         album_artist_chips: album_artist_chips.into(),
+        collaboration_style: collaboration_style.into(),
+        collaboration_style_custom: false,
         codec_chips: codec_chips.into(),
     }
 }
@@ -842,24 +969,24 @@ mod tests {
         }
     }
     #[test]
-    fn performer_chips_can_add_featured_and_remove_entries() {
-        let mut chips = vec!["Lead".to_owned()];
-        add_performer_chip(&mut chips, "Guest", true).unwrap();
-        assert_eq!(chips, vec!["Lead", "feat. Guest"]);
-        let raw = chips_to_raw_artist(&chips);
-        assert_eq!(raw, "Lead;feat. Guest");
-        assert_eq!(display_artist_for_raw(&raw), "Lead feat. Guest");
-        assert!(!display_artist_for_raw(&raw).contains(';'));
-        let reparsed = performer_chips(
-            &Track {
-                artist: Some(raw.clone()),
-                ..Default::default()
-            },
-            None,
+    fn artists_text_splits_into_chips_and_featured_guests() {
+        let mut chips = Vec::new();
+        assert_eq!(
+            add_artists_from_text(&mut chips, "Dua Lipa; Ang\u{00e8}le").unwrap(),
+            2
         );
-        assert_eq!(reparsed, chips);
+        assert_eq!(chips, vec!["Dua Lipa", "Ang\u{00e8}le"]);
+        assert_eq!(chips_to_raw_artist(&chips), "Dua Lipa;Ang\u{00e8}le");
+        assert_eq!(
+            display_artist_for_raw(&chips_to_raw_artist(&chips)),
+            "Dua Lipa \u{00b7} Ang\u{00e8}le"
+        );
 
-        add_performer_chip(&mut chips, "Other", false).unwrap();
+        let mut chips = vec!["Lead".to_owned()];
+        assert_eq!(
+            add_artists_from_text(&mut chips, "feat. Guest; Other").unwrap(),
+            2
+        );
         assert_eq!(chips, vec!["Lead", "feat. Guest", "Other"]);
         let raw = chips_to_raw_artist(&chips);
         assert_eq!(raw, "Lead;Other;feat. Guest");
@@ -867,12 +994,24 @@ mod tests {
             display_artist_for_raw(&raw),
             "Lead \u{00b7} Other feat. Guest"
         );
-        assert!(add_performer_chip(&mut chips, "guest", false).is_err());
-        assert!(add_performer_chip(&mut chips, "Bad;Name", false).is_err());
-        assert!(add_performer_chip(&mut chips, "   ", false).is_err());
+
+        // Existing names are skipped; only new names add chips.
+        assert_eq!(
+            add_artists_from_text(&mut chips, "other; New Guest").unwrap(),
+            1
+        );
+        assert_eq!(chips.last().map(String::as_str), Some("New Guest"));
+        assert!(add_artists_from_text(&mut chips, "lead; OTHER").is_err());
+        assert!(add_artists_from_text(&mut chips, "   ; ").is_err());
+
+        assert!(toggle_performer_featured(&mut chips, 0));
+        assert_eq!(chips[0], "feat. Lead");
+        assert!(toggle_performer_featured(&mut chips, 0));
+        assert_eq!(chips[0], "Lead");
+        assert!(!toggle_performer_featured(&mut chips, 99));
 
         assert!(remove_performer_chip(&mut chips, 2));
-        assert_eq!(chips, vec!["Lead", "feat. Guest"]);
+        assert_eq!(chips, vec!["Lead", "feat. Guest", "New Guest"]);
         assert!(!remove_performer_chip(&mut chips, 99));
 
         let mut feature_only = vec!["feat. Solo Guest".to_owned()];
@@ -882,33 +1021,84 @@ mod tests {
     }
 
     #[test]
-    fn artist_and_album_artist_performer_editors_update_the_draft() {
+    fn artist_and_album_artist_share_the_inline_token_editor_contract() {
         let mut info = data(&Track {
             name: Some("Track".into()),
             artist: Some("Lead".into()),
             album_artist: Some("Album Artist".into()),
             ..Default::default()
         });
-        add_artist_performer(&mut info, "Guest", true).unwrap();
+        assert_eq!(add_artist_text(&mut info, "Guest; Second").unwrap(), 2);
+        assert_eq!(info.artist.as_str(), "Lead;Second;Guest");
+        assert_eq!(
+            info.display_artist.as_str(),
+            "Lead \u{00b7} Second \u{00b7} Guest"
+        );
+        assert_eq!(artist_chip_strings(&info).len(), 3);
+        assert!(toggle_artist_role(&mut info, 2));
+        assert_eq!(info.artist.as_str(), "Lead;Second;feat. Guest");
+        assert_eq!(
+            info.display_artist.as_str(),
+            "Lead \u{00b7} Second feat. Guest"
+        );
+        assert!(remove_artist_chip(&mut info, 1));
         assert_eq!(info.artist.as_str(), "Lead;feat. Guest");
-        assert_eq!(info.display_artist.as_str(), "Lead feat. Guest");
-        assert_eq!(info.artist_chips.row_count(), 2);
-        assert!(remove_artist_performer(&mut info, 1));
-        assert_eq!(info.artist.as_str(), "Lead");
-        assert_eq!(info.artist_chips.row_count(), 1);
+        assert_eq!(artist_chip_strings(&info), vec!["Lead", "feat. Guest"]);
 
-        add_album_artist_performer(&mut info, "Second", false).unwrap();
-        assert_eq!(info.album_artist.as_str(), "Album Artist;Second");
-        assert_eq!(info.album_artist_chips.row_count(), 2);
-        assert!(add_album_artist_performer(&mut info, "second", false).is_err());
-        assert!(add_album_artist_performer(&mut info, "Bad;Name", false).is_err());
-        assert!(remove_album_artist_performer(&mut info, 1));
-        assert_eq!(info.album_artist.as_str(), "Album Artist");
-        assert_eq!(info.album_artist_chips.row_count(), 1);
+        assert_eq!(
+            add_album_artist_text(&mut info, "Second; Ang\u{00e8}le").unwrap(),
+            2
+        );
+        assert_eq!(
+            info.album_artist.as_str(),
+            "Album Artist;Second;Ang\u{00e8}le"
+        );
+        assert_eq!(album_artist_chip_strings(&info).len(), 3);
+        assert!(toggle_album_artist_role(&mut info, 2));
+        assert_eq!(
+            info.album_artist.as_str(),
+            "Album Artist;Second;feat. Ang\u{00e8}le"
+        );
+        assert!(add_album_artist_text(&mut info, "second").is_err());
+        assert!(remove_album_artist_chip(&mut info, 1));
+        assert_eq!(
+            info.album_artist.as_str(),
+            "Album Artist;feat. Ang\u{00e8}le"
+        );
         assert_eq!(
             metadata_edit(&info).unwrap().album_artist.as_deref(),
-            Some("Album Artist")
+            Some("Album Artist;feat. Ang\u{00e8}le")
         );
+    }
+
+    #[test]
+    fn collaboration_style_changes_display_credit() {
+        let credits = ArtistCredits::from_local("Dua Lipa;Ang\u{00e8}le");
+        assert_eq!(collaboration_style_for_credits(&credits), "dot");
+        assert_eq!(
+            apply_collaboration_style(&credits, "x").display_credit,
+            "Dua Lipa x Ang\u{00e8}le"
+        );
+        assert_eq!(
+            apply_collaboration_style(&credits, "amp").display_credit,
+            "Dua Lipa & Ang\u{00e8}le"
+        );
+        assert_eq!(
+            apply_collaboration_style(&credits, "plus").display_credit,
+            "Dua Lipa + Ang\u{00e8}le"
+        );
+        let x_credits = apply_collaboration_style(&credits, "x");
+        assert_eq!(collaboration_style_for_credits(&x_credits), "x");
+        assert_eq!(x_credits.raw_artist, "Dua Lipa;Ang\u{00e8}le");
+
+        let mut info = data(&Track {
+            artist: Some("Dua Lipa;Ang\u{00e8}le".into()),
+            ..Default::default()
+        });
+        set_collaboration_style(&mut info, "x");
+        assert_eq!(info.display_artist.as_str(), "Dua Lipa x Ang\u{00e8}le");
+        assert_eq!(info.artist.as_str(), "Dua Lipa;Ang\u{00e8}le");
+        assert!(info.collaboration_style_custom);
     }
 
     #[test]
@@ -919,7 +1109,7 @@ mod tests {
         });
         let names: Vec<String> = (0..local.artist_chips.row_count())
             .filter_map(|index| local.artist_chips.row_data(index))
-            .map(|value| value.to_string())
+            .map(|token| token.name.to_string())
             .collect();
         assert_eq!(names, vec!["Dua Lipa", "BLACKPINK"]);
         assert!(names.iter().all(|name| !name.contains(';')));

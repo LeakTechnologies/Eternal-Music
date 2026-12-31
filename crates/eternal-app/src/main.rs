@@ -7826,13 +7826,19 @@ fn main() -> anyhow::Result<()> {
     }
     {
         let weak = window.as_weak();
-        window.on_info_performer_added(move |name, featured| {
+        window.on_info_artists_committed(move |text| {
             let Some(w) = weak.upgrade() else { return };
             let mut info = w.get_info_data();
-            match get_info::add_artist_performer(&mut info, name.as_str(), featured) {
-                Ok(()) => {
+            match get_info::add_artist_text(&mut info, text.as_str()) {
+                Ok(added) => {
                     w.set_info_data(info);
-                    w.set_info_metadata_status("Performer added to the draft.".into());
+                    w.set_info_metadata_status(
+                        format!(
+                            "Added {added} artist{} to the draft.",
+                            if added == 1 { "" } else { "s" }
+                        )
+                        .into(),
+                    );
                     w.set_info_metadata_error(false);
                 }
                 Err(error) => {
@@ -7850,22 +7856,43 @@ fn main() -> anyhow::Result<()> {
                 return;
             };
             let mut info = w.get_info_data();
-            if get_info::remove_artist_performer(&mut info, index) {
+            if get_info::remove_artist_chip(&mut info, index) {
                 w.set_info_data(info);
-                w.set_info_metadata_status("Performer removed from the draft.".into());
+                w.set_info_metadata_status("Artist removed from the draft.".into());
                 w.set_info_metadata_error(false);
             }
         });
     }
     {
         let weak = window.as_weak();
-        window.on_info_album_artist_added(move |name, featured| {
+        window.on_info_performer_role_toggled(move |index| {
+            let Some(w) = weak.upgrade() else { return };
+            let Ok(index) = usize::try_from(index) else {
+                return;
+            };
+            let mut info = w.get_info_data();
+            if get_info::toggle_artist_role(&mut info, index) {
+                w.set_info_data(info);
+                w.set_info_metadata_status("Artist role updated in the draft.".into());
+                w.set_info_metadata_error(false);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_info_album_artists_committed(move |text| {
             let Some(w) = weak.upgrade() else { return };
             let mut info = w.get_info_data();
-            match get_info::add_album_artist_performer(&mut info, name.as_str(), featured) {
-                Ok(()) => {
+            match get_info::add_album_artist_text(&mut info, text.as_str()) {
+                Ok(added) => {
                     w.set_info_data(info);
-                    w.set_info_metadata_status("Album artist added to the draft.".into());
+                    w.set_info_metadata_status(
+                        format!(
+                            "Added {added} album artist{} to the draft.",
+                            if added == 1 { "" } else { "s" }
+                        )
+                        .into(),
+                    );
                     w.set_info_metadata_error(false);
                 }
                 Err(error) => {
@@ -7883,11 +7910,37 @@ fn main() -> anyhow::Result<()> {
                 return;
             };
             let mut info = w.get_info_data();
-            if get_info::remove_album_artist_performer(&mut info, index) {
+            if get_info::remove_album_artist_chip(&mut info, index) {
                 w.set_info_data(info);
                 w.set_info_metadata_status("Album artist removed from the draft.".into());
                 w.set_info_metadata_error(false);
             }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_info_album_artist_role_toggled(move |index| {
+            let Some(w) = weak.upgrade() else { return };
+            let Ok(index) = usize::try_from(index) else {
+                return;
+            };
+            let mut info = w.get_info_data();
+            if get_info::toggle_album_artist_role(&mut info, index) {
+                w.set_info_data(info);
+                w.set_info_metadata_status("Album artist role updated in the draft.".into());
+                w.set_info_metadata_error(false);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_info_collaboration_style_chosen(move |style| {
+            let Some(w) = weak.upgrade() else { return };
+            let mut info = w.get_info_data();
+            get_info::set_collaboration_style(&mut info, style.as_str());
+            w.set_info_data(info);
+            w.set_info_metadata_status("Collaboration credit updated in the draft.".into());
+            w.set_info_metadata_error(false);
         });
     }
     {
@@ -7909,7 +7962,8 @@ fn main() -> anyhow::Result<()> {
             let Some(w) = weak.upgrade() else { return };
             let track = info.borrow().as_ref().map(get_info::InfoSession::current);
             if let Some(track_id) = track {
-                let edit = match get_info::metadata_edit(&w.get_info_data()) {
+                let info_data = w.get_info_data();
+                let edit = match get_info::metadata_edit(&info_data) {
                     Ok(edit) => edit,
                     Err(error) => {
                         w.set_info_metadata_status(error.clone().into());
@@ -7937,15 +7991,56 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                 };
-                if changed {
-                    if !save_library(&w, &view, &document) {
-                        return;
+                let mut style_saved = false;
+                if info_data.collaboration_style_custom {
+                    let (key, base_credits) = {
+                        let current = view.borrow();
+                        let Some(track) = current.library.track(track_id) else {
+                            return;
+                        };
+                        let raw = track.artist.clone().unwrap_or_default();
+                        let key = eternal_sync::artist_credit_key(
+                            &raw,
+                            track.display_name(),
+                            track.display_album(),
+                        );
+                        let base = crate::artist_credit_overrides()
+                            .get(&key)
+                            .cloned()
+                            .unwrap_or_else(|| ArtistCredits::from_local(&raw));
+                        (key, base)
+                    };
+                    let styled = get_info::apply_collaboration_style(
+                        &base_credits,
+                        info_data.collaboration_style.as_str(),
+                    );
+                    if let Some(path) = artist_credits_path() {
+                        match credit_enrich::set_user_credit_override(&path, &key, &styled) {
+                            Ok(()) => {
+                                style_saved = true;
+                            }
+                            Err(error) => {
+                                w.set_info_metadata_status(
+                                    format!("Could not save collaboration credit: {error}").into(),
+                                );
+                                w.set_info_metadata_error(true);
+                            }
+                        }
                     }
+                }
+                if changed && !save_library(&w, &view, &document) {
+                    return;
+                }
+                if changed || style_saved {
                     publish_library_to_sync(&w, &view, &sync, &remembered, &play_events);
                     refresh(&w, &view.borrow());
-                    w.set_info_metadata_status("Metadata saved to the Eternal library.".into());
+                    if changed {
+                        w.set_info_metadata_status("Metadata saved to the Eternal library.".into());
+                        w.set_message("Metadata saved to the Eternal library.".into());
+                    } else if style_saved {
+                        w.set_info_metadata_status("Collaboration credit saved.".into());
+                    }
                     w.set_info_metadata_error(false);
-                    w.set_message("Metadata saved to the Eternal library.".into());
                 }
             }
             if jobs.busy() {

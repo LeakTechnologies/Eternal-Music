@@ -142,6 +142,26 @@ fn save_json(path: &Path, value: &serde_json::Value) -> Result<(), String> {
         .map_err(|error| format!("could not replace {}: {error}", path.display()))
 }
 
+/// Persist an explicit user correction (for example a chosen collaboration
+/// separator) into the sidecar's `overrides` map. Resolver `entries`, progress
+/// and unknown fields are preserved; explicit overrides always win.
+pub fn set_user_credit_override(
+    path: &Path,
+    key: &str,
+    credits: &eternal_core::artist_credits::ArtistCredits,
+) -> Result<(), String> {
+    let mut cache = load_cache(path)?;
+    let value = serde_json::to_value(credits)
+        .map_err(|error| format!("could not encode artist credits: {error}"))?;
+    cache
+        .as_object_mut()
+        .and_then(|object| object.get_mut("overrides"))
+        .and_then(serde_json::Value::as_object_mut)
+        .ok_or_else(|| "artist-credits overrides map is unavailable".to_owned())?
+        .insert(key.to_owned(), value);
+    save_json(path, &cache)
+}
+
 fn progress_path(credits_path: &Path) -> PathBuf {
     credits_path.with_extension("enrich-progress.json")
 }
@@ -516,6 +536,40 @@ mod tests {
             .tracks
             .iter()
             .all(|track| track.title != "Elastigirl"));
+    }
+
+    #[test]
+    fn user_credit_override_preserves_resolver_entries_and_wins() {
+        let directory =
+            std::env::temp_dir().join(format!("eternal-credit-override-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("artist-credits.json");
+        std::fs::write(
+            &path,
+            serde_json::json!({
+                "version": 1,
+                "entries": {"unrelated": {"raw_artist": "Keep"}},
+                "overrides": {"old": {"raw_artist": "Old"}},
+                "extra": true
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let key = credit_key("Dua Lipa;Ang\u{00e8}le", "Fever", "Fever");
+        let credits =
+            eternal_core::artist_credits::ArtistCredits::from_local("Dua Lipa;Ang\u{00e8}le")
+                .with_collaborator_separator("x");
+        set_user_credit_override(&path, &key, &credits).unwrap();
+        let cache: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(cache["entries"]["unrelated"]["raw_artist"], "Keep");
+        assert_eq!(cache["overrides"]["old"]["raw_artist"], "Old");
+        assert_eq!(
+            cache["overrides"][&key]["display_credit"],
+            "Dua Lipa x Ang\u{00e8}le"
+        );
+        assert_eq!(cache["extra"], true);
+        let _ = std::fs::remove_dir_all(directory);
     }
 
     #[test]

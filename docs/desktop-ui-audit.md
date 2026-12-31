@@ -23,13 +23,16 @@ another arrangement.
 
 ## Changes made in this pass
 
-- **Get Info performer editors:** Artist and Album Artist are now one compact
-  row each: label, editable tokens, inline "Add performer" field, Featured
-  guest checkbox and Add button. Token remove targets are 24 × 24 px; inputs
-  and buttons are 28 px high. This follows `layout.md › Visual hierarchy`
-  (group related controls), `text-fields.md › Best practices` (hint, logical
-  Tab order) and `accessibility.md › Mobility` (20 × 20 px macOS minimum,
-  28 × 28 px default). It also keeps the owner-decisions OD-045 behavior.
+- **Get Info performer editors:** Artist and Album Artist share one reusable
+  single-line token editor: the label sits above a wrapping token row that
+  holds the chips and an inline "Add artist" input with a plus button. Each
+  chip has a role control (featured guest toggle) and a remove control without
+  adding a second form section. This follows `layout.md › Visual hierarchy`
+  (group related controls), `token-fields.md › Best practices` (tokens and
+  inline entry), `text-fields.md › Best practices` (hint, logical Tab order)
+  and `accessibility.md › Mobility` (20 × 20 px minimum, 28 px controls). The
+  Sorting tab owns the presentation-only collaboration separator and Credited
+  as preview; raw tags and identities stay canonical (OD-045, OD-048).
 - **Get Info quality chips:** the header shows at most three compact chips
   (codec, Hi-Res or Lossless, resolution or bitrate) derived only from probed
   or imported values. This is progressive disclosure (`layout.md › Visual

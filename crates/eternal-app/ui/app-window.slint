@@ -754,10 +754,13 @@ export component AppWindow inherits Window {
     callback info-closed();
     // OK committed the pending artwork changes; `info-closed` is a dismissal.
     callback info-accepted();
-    callback info-performer-added(string, bool);
+    callback info-artists-committed(string);
     callback info-performer-removed(int);
-    callback info-album-artist-added(string, bool);
+    callback info-performer-role-toggled(int);
+    callback info-album-artists-committed(string);
     callback info-album-artist-removed(int);
+    callback info-album-artist-role-toggled(int);
+    callback info-collaboration-style-chosen(string);
     in-out property <bool> artwork-confirm-open: false;
     in property <int> artwork-confirm-count;
     callback artwork-save-decision(bool);
@@ -2402,10 +2405,13 @@ export component AppWindow inherits Window {
             navigate(delta) => { root.navigate-info(delta); }
             closed => { root.get-info-open = false; }
             accepted => { root.info-accepted(); }
-            performer-added(name, featured) => { root.info-performer-added(name, featured); }
+            artists-committed(text) => { root.info-artists-committed(text); }
             performer-removed(index) => { root.info-performer-removed(index); }
-            album-artist-added(name, featured) => { root.info-album-artist-added(name, featured); }
+            performer-role-toggled(index) => { root.info-performer-role-toggled(index); }
+            album-artists-committed(text) => { root.info-album-artists-committed(text); }
             album-artist-removed(index) => { root.info-album-artist-removed(index); }
+            album-artist-role-toggled(index) => { root.info-album-artist-role-toggled(index); }
+            collaboration-style-chosen(style) => { root.info-collaboration-style-chosen(style); }
             artwork-add => { root.artwork-add(); }
             artwork-replace => { root.artwork-replace(); }
             artwork-remove => { root.artwork-remove(); }

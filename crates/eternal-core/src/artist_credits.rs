@@ -445,6 +445,27 @@ impl ArtistCredits {
             .unwrap_or(&self.raw_artist)
     }
 
+    /// Presentation-only collaboration wording for adjacent non-featured
+    /// performers (for example `x` turns "Dua Lipa; Angele" into
+    /// "Dua Lipa x Angele"). Raw fields, identity names and featured joins stay
+    /// intact; only the displayed join phrases change.
+    pub fn with_collaborator_separator(&self, separator: &str) -> Self {
+        let mut copy = self.clone();
+        let separator = separator.trim();
+        if separator.is_empty() || copy.credits.len() < 2 {
+            return copy;
+        }
+        for index in 0..copy.credits.len().saturating_sub(1) {
+            let current_featured = copy.credits[index].role == CreditRole::Featured;
+            let next_featured = copy.credits[index + 1].role == CreditRole::Featured;
+            if !current_featured && !next_featured {
+                copy.credits[index].join_phrase = format!(" {separator} ");
+            }
+        }
+        copy.display_credit = display_credit(&copy.credits);
+        copy
+    }
+
     /// Presentation copy using a preferred feature-billing marker while the
     /// stored credits, joins and raw tag remain canonical.
     pub fn display_credit_with_feature_marker(&self, marker: &str) -> String {
@@ -712,6 +733,26 @@ mod tests {
         assert_eq!(featuring.display_credit, "JENNIE feat. Doechii");
         assert_eq!(featuring.credits[1].role, CreditRole::Featured);
         assert_eq!(featuring.raw_artist, "JENNIE featuring Doechii");
+    }
+
+    #[test]
+    fn collaborator_separator_changes_only_presentation_join() {
+        let credits = ArtistCredits::from_local("Dua Lipa;Ang\u{00e8}le");
+        assert_eq!(credits.display_credit, "Dua Lipa \u{00b7} Ang\u{00e8}le");
+        assert_eq!(
+            credits.with_collaborator_separator("x").display_credit,
+            "Dua Lipa x Ang\u{00e8}le"
+        );
+        assert_eq!(
+            credits.with_collaborator_separator("&").display_credit,
+            "Dua Lipa & Ang\u{00e8}le"
+        );
+        let with_guest = ArtistCredits::from_local("Lead;Other;feat. Guest");
+        assert_eq!(
+            with_guest.with_collaborator_separator("+").display_credit,
+            "Lead + Other feat. Guest"
+        );
+        assert_eq!(credits.raw_artist, "Dua Lipa;Ang\u{00e8}le");
     }
 
     #[test]
