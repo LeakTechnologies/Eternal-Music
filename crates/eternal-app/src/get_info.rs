@@ -244,6 +244,125 @@ fn raw_chip_fallback(raw: Option<&str>) -> Vec<String> {
     names
 }
 
+/// Compact, instantly identifiable quality chips for the Get Info header.
+/// They only describe fields that were actually probed or imported; missing
+/// information stays absent rather than being guessed.
+pub fn codec_chips(track: &Track) -> Vec<String> {
+    let format = quality_format(track);
+    let lossless = format.as_deref().is_some_and(is_lossless_format);
+    let lossy = format.as_deref().is_some_and(is_lossy_format);
+    let mut chips = Vec::new();
+    if let Some(format) = format {
+        chips.push(format);
+    }
+    let resolution = resolution_label(track);
+    let hi_res = !lossy
+        && (track.bit_depth.is_some_and(|depth| depth > 16)
+            || track.sample_rate_hz.is_some_and(|rate| rate > 48_000));
+    if hi_res {
+        chips.push("Hi-Res".into());
+    } else if lossless {
+        chips.push("Lossless".into());
+    }
+    if let Some(resolution) = resolution {
+        chips.push(resolution);
+    }
+    if !lossless {
+        if let Some(rate) = track.bit_rate_kbps.filter(|rate| *rate > 0) {
+            chips.push(if rate >= 1000 {
+                format!("{:.2} mbps", rate as f32 / 1000.0)
+            } else {
+                format!("{rate} kbps")
+            });
+        }
+    }
+    chips
+}
+
+fn quality_format(track: &Track) -> Option<String> {
+    if let Some(kind) = track.kind.as_deref() {
+        let normalized = kind.trim().to_ascii_lowercase();
+        let mapped = match normalized.as_str() {
+            "flac audio file" => Some("FLAC"),
+            "mpeg audio file" => Some("MP3"),
+            "aac audio file" => Some("AAC"),
+            "apple lossless audio file" => Some("ALAC"),
+            "ogg vorbis audio file" => Some("Ogg Vorbis"),
+            "opus audio file" => Some("Opus"),
+            "wav audio file" => Some("WAV"),
+            "aiff audio file" => Some("AIFF"),
+            "core audio audio file" => Some("CAF"),
+            _ => None,
+        };
+        if let Some(label) = mapped {
+            return Some(label.to_owned());
+        }
+    }
+    if let Some(extension) = track
+        .path
+        .as_deref()
+        .and_then(|path| std::path::Path::new(path).extension())
+        .and_then(|extension| extension.to_str())
+    {
+        let extension = extension
+            .trim()
+            .trim_start_matches('.')
+            .to_ascii_lowercase();
+        if !extension.is_empty() {
+            return Some(match extension.as_str() {
+                "flac" => "FLAC".into(),
+                "mp3" => "MP3".into(),
+                "m4a" | "mp4" => "M4A".into(),
+                "aac" => "AAC".into(),
+                "alac" => "ALAC".into(),
+                "wav" => "WAV".into(),
+                "aif" | "aiff" => "AIFF".into(),
+                "ogg" => "Ogg Vorbis".into(),
+                "opus" => "Opus".into(),
+                other => other.to_ascii_uppercase(),
+            });
+        }
+    }
+    track.kind.as_deref().and_then(|kind| {
+        let cleaned = kind
+            .trim()
+            .trim_end_matches(" audio file")
+            .trim_end_matches(" Audio File")
+            .trim();
+        (!cleaned.is_empty()).then(|| cleaned.to_ascii_uppercase())
+    })
+}
+
+fn is_lossless_format(format: &str) -> bool {
+    matches!(
+        format.to_ascii_uppercase().as_str(),
+        "FLAC" | "ALAC" | "WAV" | "AIFF" | "PCM" | "DSF" | "DFF"
+    )
+}
+
+fn is_lossy_format(format: &str) -> bool {
+    matches!(
+        format.to_ascii_uppercase().as_str(),
+        "MP3" | "AAC" | "M4A" | "OGG VORBIS" | "OPUS" | "WMA"
+    )
+}
+
+fn resolution_label(track: &Track) -> Option<String> {
+    let rate = track.sample_rate_hz.filter(|rate| *rate > 0).map(|rate| {
+        if rate % 1000 == 0 {
+            format!("{} kHz", rate / 1000)
+        } else {
+            format!("{:.1} kHz", rate as f32 / 1000.0)
+        }
+    });
+    match (track.bit_depth.filter(|depth| *depth > 0), rate) {
+        (Some(depth), Some(rate)) => Some(format!("{depth}-bit / {rate}")),
+        (None, Some(rate)) => Some(rate),
+        (Some(depth), None) => Some(format!("{depth}-bit")),
+        (None, None) => None,
+    }
+}
+
 /// Performer chips for one track: resolved credits win, then local tags.
 /// Semicolon-separated raw credits are split, featured acts keep `feat.`,
 /// and duplicate names collapse.
@@ -520,6 +639,7 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
         ]),
         artist_chips: performer_chips.into(),
         album_artist_chips: album_artist_chips.into(),
+        codec_chips: codec_chips(track).into(),
     }
 }
 
@@ -548,6 +668,56 @@ mod tests {
             .collect();
         assert!(rows.iter().any(|row| row == "Size=13.8 MB"), "{rows:?}");
         assert!(!rows.iter().any(|row| row.contains("bytes")), "{rows:?}");
+    }
+
+    #[test]
+    fn codec_chips_describe_codec_resolution_and_hi_res() {
+        let hi_res = Track {
+            kind: Some("FLAC audio file".into()),
+            path: Some("/music/track.flac".into()),
+            bit_depth: Some(24),
+            sample_rate_hz: Some(96_000),
+            bit_rate_kbps: Some(2304),
+            ..Default::default()
+        };
+        assert_eq!(
+            codec_chips(&hi_res),
+            vec!["FLAC", "Hi-Res", "24-bit / 96 kHz"]
+        );
+
+        let cd_lossless = Track {
+            kind: Some("FLAC audio file".into()),
+            bit_depth: Some(16),
+            sample_rate_hz: Some(44_100),
+            ..Default::default()
+        };
+        assert_eq!(
+            codec_chips(&cd_lossless),
+            vec!["FLAC", "Lossless", "16-bit / 44.1 kHz"]
+        );
+
+        let lossy = Track {
+            kind: Some("MPEG audio file".into()),
+            path: Some("/music/track.mp3".into()),
+            sample_rate_hz: Some(44_100),
+            bit_depth: None,
+            bit_rate_kbps: Some(320),
+            ..Default::default()
+        };
+        assert_eq!(codec_chips(&lossy), vec!["MP3", "44.1 kHz", "320 kbps"]);
+
+        let alac = Track {
+            kind: Some("Apple Lossless audio file".into()),
+            bit_depth: Some(24),
+            sample_rate_hz: Some(48_000),
+            ..Default::default()
+        };
+        assert_eq!(
+            codec_chips(&alac),
+            vec!["ALAC", "Hi-Res", "24-bit / 48 kHz"]
+        );
+
+        assert!(codec_chips(&Track::default()).is_empty());
     }
 
     #[test]

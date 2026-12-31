@@ -11,6 +11,7 @@ export struct InfoData {
     duration: string, location: string, import-source: string,
     summary-left: [InfoPair], summary-right: [InfoPair],
     artist-chips: [string], album-artist-chips: [string],
+    codec-chips: [string],
 }
 
 /// The sheet's primary action: the accent fill the mockup shows on OK. The stock
@@ -234,6 +235,25 @@ component InfoPerformerChips inherits Rectangle {
                 }
             }
         }
+    }
+}
+
+component InfoChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> emphasis: false;
+    height: 20px;
+    width: chip-label.preferred-width + 18px;
+    border-radius: 10px;
+    background: root.emphasis ? Tokens.accent : Tokens.sidebar-selection;
+    border-width: 1px;
+    border-color: root.emphasis ? Tokens.accent : Tokens.divider;
+    chip-label := Text {
+        text: root.label;
+        color: root.emphasis ? Tokens.accent-ink : Tokens.ink;
+        font-size: 10px;
+        font-weight: Tokens.font-weight-medium;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 }
 
@@ -462,9 +482,17 @@ export component GetInfoPanel inherits FocusScope {
         VerticalLayout {
         padding: 20px; spacing: 10px;
         VerticalLayout {
-            height: 42px; spacing: 3px;
+            height: 62px; spacing: 3px;
             Text { text: root.data.name; color: Tokens.ink; font-weight: Tokens.font-weight-medium; overflow: elide; }
             Text { text: root.data.display-artist + (root.data.album == "" ? "" : " · " + root.data.album) + (root.data.year == "" || !root.show-album-year ? "" : " (" + root.data.year + ")"); color: Tokens.muted-ink; overflow: elide; }
+            if root.data.codec-chips.length > 0: HorizontalLayout {
+                height: 20px;
+                spacing: 6px;
+                for chip in root.data.codec-chips: InfoChip {
+                    label: chip;
+                    emphasis: chip == "Hi-Res";
+                }
+            }
         }
         Rectangle {
             height: 24px;
