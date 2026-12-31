@@ -14276,12 +14276,14 @@ fn main() -> anyhow::Result<()> {
                         *frost_cache.borrow_mut() = Some((seed, frost_palette, image));
                     }
                     w.set_frost_active(true);
-                    w.set_player_lava_scrim(lava::scrim_alpha(&frost_palette));
+                    w.set_player_lava_scrim(lava::frost_scrim_alpha(&frost_palette));
                 } else {
                     w.set_frost_active(false);
-                    w.set_player_lava_scrim(lava::scrim_alpha(&bar_palette));
                 }
                 let bar_pixels = lava::render(220, 24, phase.get(), bar_palette);
+                if !frost_active {
+                    w.set_player_lava_scrim(lava::scrim_alpha_for_rgb(&bar_pixels));
+                }
                 let mut bar_buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(220, 24);
                 for (index, chunk) in bar_pixels.chunks_exact(3).enumerate() {
                     bar_buffer.make_mut_slice()[index] =

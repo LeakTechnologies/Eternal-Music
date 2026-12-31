@@ -56,18 +56,123 @@ pub fn themed(accent: [u8; 3], dark: bool) -> [[u8; 3]; 8] {
     palette
 }
 
+/// The player LCD uses light text over the lava field. Its scrim is derived
+/// from the brightest field tone so the composited background keeps at least
+/// WCAG AA contrast for that text; dark fields stay vivid and pale fields get
+/// enough black wash to remain readable.
+const LCD_TEXT: [u8; 3] = [242, 242, 242];
+const LCD_TEXT_CONTRAST: f32 = 4.5;
+
+fn scrim_for_colours(colours: &[[f32; 3]; 8]) -> f32 {
+    let text = relative_luminance(LCD_TEXT);
+    let target = (text + 0.05) / LCD_TEXT_CONTRAST - 0.05;
+    let brightest_at = |alpha: f32| {
+        colours
+            .iter()
+            .map(|colour| {
+                relative_luminance_f32([
+                    colour[0] * (1.0 - alpha),
+                    colour[1] * (1.0 - alpha),
+                    colour[2] * (1.0 - alpha),
+                ])
+            })
+            .fold(0.0f32, f32::max)
+    };
+    if brightest_at(0.0) <= target {
+        return 0.08;
+    }
+    let mut low = 0.0f32;
+    let mut high = 1.0f32;
+    for _ in 0..24 {
+        let mid = (low + high) / 2.0;
+        if brightest_at(mid) <= target {
+            high = mid;
+        } else {
+            low = mid;
+        }
+    }
+    high.clamp(0.08, 0.92)
+}
+
 /// A palette-brightness-derived scrim strength for the text and seek strip.
 pub fn scrim_alpha(palette: &[[u8; 3]; 8]) -> f32 {
-    let luminance = |colour: [u8; 3]| {
-        (0.2126 * colour[0] as f32 + 0.7152 * colour[1] as f32 + 0.0722 * colour[2] as f32) / 255.0
+    let colours = palette.map(|colour| [colour[0] as f32, colour[1] as f32, colour[2] as f32]);
+    scrim_for_colours(&colours)
+}
+
+/// The scrim strength needed for the actual rendered field frame.
+///
+/// Using the rendered pixels rather than the brightest palette entry keeps a
+/// vivid multi-tone field from being blacked out by a pale tone that only
+/// contributes a small part of the weighted blend.
+pub fn scrim_alpha_for_rgb(pixels: &[u8]) -> f32 {
+    let lut = linear_table();
+    let text = relative_luminance(LCD_TEXT);
+    let target = (text + 0.05) / LCD_TEXT_CONTRAST - 0.05;
+    let brightest_at = |alpha: f32| {
+        let scale = 1.0 - alpha;
+        pixels
+            .chunks_exact(3)
+            .map(|pixel| {
+                let r = (pixel[0] as f32 * scale).round().clamp(0.0, 255.0) as usize;
+                let g = (pixel[1] as f32 * scale).round().clamp(0.0, 255.0) as usize;
+                let b = (pixel[2] as f32 * scale).round().clamp(0.0, 255.0) as usize;
+                0.2126 * lut[r] + 0.7152 * lut[g] + 0.0722 * lut[b]
+            })
+            .fold(0.0f32, f32::max)
     };
-    let average = palette.iter().map(|colour| luminance(*colour)).sum::<f32>() / 8.0;
-    let peak = palette
+    if pixels.is_empty() || brightest_at(0.0) <= target {
+        return 0.08;
+    }
+    let mut low = 0.0f32;
+    let mut high = 1.0f32;
+    for _ in 0..24 {
+        let mid = (low + high) / 2.0;
+        if brightest_at(mid) <= target {
+            high = mid;
+        } else {
+            low = mid;
+        }
+    }
+    high.clamp(0.08, 0.92)
+}
+
+fn linear_table() -> &'static [f32; 256] {
+    static TABLE: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        std::array::from_fn(|value| {
+            let value = value as f32 / 255.0;
+            if value <= 0.03928 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        })
+    })
+}
+
+/// Frost can lift any palette tone toward a pale tint, so its scrim accounts
+/// for the brightest highlight the frost renderer can produce as well.
+pub fn frost_scrim_alpha(palette: &[[u8; 3]; 8]) -> f32 {
+    let light = palette
         .iter()
-        .map(|colour| luminance(*colour))
-        .fold(0.0f32, f32::max);
-    let envelope = average * 0.55 + peak * 0.45;
-    (0.08 + ((envelope - 0.25) / 0.75).clamp(0.0, 1.0) * 0.18).clamp(0.08, 0.26)
+        .max_by(|left, right| {
+            relative_luminance(**left)
+                .partial_cmp(&relative_luminance(**right))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .copied()
+        .unwrap_or([128, 128, 128]);
+    let tint = [
+        light[0] as f32 * 0.55 + 255.0 * 0.45,
+        light[1] as f32 * 0.55 + 255.0 * 0.45,
+        light[2] as f32 * 0.55 + 255.0 * 0.45,
+    ];
+    let colours = palette.map(|colour| {
+        [0, 1, 2]
+            .map(|channel| colour[channel] as f32 + (tint[channel] - colour[channel] as f32) * 0.9)
+    });
+    scrim_for_colours(&colours)
 }
 
 /// Evaluate the field at `time` seconds into an RGB8 image.
@@ -194,7 +299,19 @@ pub fn render_frost(width: usize, height: usize, palette: [[u8; 3]; 8], seed: u6
 }
 
 fn relative_luminance(colour: [u8; 3]) -> f32 {
-    (0.2126 * colour[0] as f32 + 0.7152 * colour[1] as f32 + 0.0722 * colour[2] as f32) / 255.0
+    relative_luminance_f32(colour.map(|channel| channel as f32))
+}
+
+fn relative_luminance_f32(colour: [f32; 3]) -> f32 {
+    let channel = |value: f32| {
+        let value = value.clamp(0.0, 255.0) / 255.0;
+        if value <= 0.03928 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(colour[0]) + 0.7152 * channel(colour[1]) + 0.0722 * channel(colour[2])
 }
 
 fn rand01(seed: u64, index: u64) -> f32 {
@@ -257,5 +374,75 @@ mod tests {
         let first = render(24, 8, 0.0, palette);
         let second = render(24, 8, 2.0, palette);
         assert_ne!(first, second, "the field animates");
+    }
+
+    #[test]
+    fn player_scrim_keeps_lcd_text_at_wcag_aa_contrast() {
+        let text = relative_luminance(LCD_TEXT);
+        let palettes = [
+            [[255, 255, 255]; 8],
+            [[0, 0, 0]; 8],
+            [[246, 198, 44]; 8],
+            [
+                [246, 198, 44],
+                [190, 61, 152],
+                [48, 0, 190],
+                [77, 11, 190],
+                [112, 19, 190],
+                [190, 77, 130],
+                [140, 26, 190],
+                [253, 244, 215],
+            ],
+            [[200, 80, 160]; 8],
+        ];
+        for palette in palettes {
+            let alpha = scrim_alpha(&palette);
+            let brightest = palette
+                .iter()
+                .map(|colour| {
+                    relative_luminance_f32([
+                        colour[0] as f32 * (1.0 - alpha),
+                        colour[1] as f32 * (1.0 - alpha),
+                        colour[2] as f32 * (1.0 - alpha),
+                    ])
+                })
+                .fold(0.0f32, f32::max);
+            let contrast = (text.max(brightest) + 0.05) / (text.min(brightest) + 0.05);
+            assert!(
+                contrast >= LCD_TEXT_CONTRAST,
+                "alpha {alpha} left contrast {contrast} for {palette:?}"
+            );
+        }
+        let dlb = [
+            [246, 198, 44],
+            [190, 61, 152],
+            [48, 0, 190],
+            [77, 11, 190],
+            [112, 19, 190],
+            [190, 77, 130],
+            [140, 26, 190],
+            [253, 244, 215],
+        ];
+        let pixels = render(220, 24, 1.2, dlb);
+        let alpha = scrim_alpha_for_rgb(&pixels);
+        assert!(
+            alpha < 0.6,
+            "a vivid mixed cover field should stay visible, got alpha {alpha}"
+        );
+        let brightest = pixels
+            .chunks_exact(3)
+            .map(|pixel| {
+                relative_luminance_f32([
+                    pixel[0] as f32 * (1.0 - alpha),
+                    pixel[1] as f32 * (1.0 - alpha),
+                    pixel[2] as f32 * (1.0 - alpha),
+                ])
+            })
+            .fold(0.0f32, f32::max);
+        let contrast = (text.max(brightest) + 0.05) / (text.min(brightest) + 0.05);
+        assert!(
+            contrast >= LCD_TEXT_CONTRAST,
+            "rendered field contrast was {contrast} at alpha {alpha}"
+        );
     }
 }
