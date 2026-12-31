@@ -7829,22 +7829,8 @@ fn main() -> anyhow::Result<()> {
         window.on_info_performer_added(move |name, featured| {
             let Some(w) = weak.upgrade() else { return };
             let mut info = w.get_info_data();
-            let mut chips: Vec<String> = (0..info.artist_chips.row_count())
-                .filter_map(|index| info.artist_chips.row_data(index))
-                .map(|value| value.to_string())
-                .collect();
-            match get_info::add_performer_chip(&mut chips, name.as_str(), featured) {
+            match get_info::add_artist_performer(&mut info, name.as_str(), featured) {
                 Ok(()) => {
-                    let raw = get_info::chips_to_raw_artist(&chips);
-                    info.display_artist = get_info::display_artist_for_raw(&raw).into();
-                    info.artist = raw.into();
-                    info.artist_chips = Rc::new(VecModel::from(
-                        chips
-                            .into_iter()
-                            .map(SharedString::from)
-                            .collect::<Vec<_>>(),
-                    ))
-                    .into();
                     w.set_info_data(info);
                     w.set_info_metadata_status("Performer added to the draft.".into());
                     w.set_info_metadata_error(false);
@@ -7864,23 +7850,42 @@ fn main() -> anyhow::Result<()> {
                 return;
             };
             let mut info = w.get_info_data();
-            let mut chips: Vec<String> = (0..info.artist_chips.row_count())
-                .filter_map(|position| info.artist_chips.row_data(position))
-                .map(|value| value.to_string())
-                .collect();
-            if get_info::remove_performer_chip(&mut chips, index) {
-                let raw = get_info::chips_to_raw_artist(&chips);
-                info.display_artist = get_info::display_artist_for_raw(&raw).into();
-                info.artist = raw.into();
-                info.artist_chips = Rc::new(VecModel::from(
-                    chips
-                        .into_iter()
-                        .map(SharedString::from)
-                        .collect::<Vec<_>>(),
-                ))
-                .into();
+            if get_info::remove_artist_performer(&mut info, index) {
                 w.set_info_data(info);
                 w.set_info_metadata_status("Performer removed from the draft.".into());
+                w.set_info_metadata_error(false);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_info_album_artist_added(move |name, featured| {
+            let Some(w) = weak.upgrade() else { return };
+            let mut info = w.get_info_data();
+            match get_info::add_album_artist_performer(&mut info, name.as_str(), featured) {
+                Ok(()) => {
+                    w.set_info_data(info);
+                    w.set_info_metadata_status("Album artist added to the draft.".into());
+                    w.set_info_metadata_error(false);
+                }
+                Err(error) => {
+                    w.set_info_metadata_status(error.into());
+                    w.set_info_metadata_error(true);
+                }
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_info_album_artist_removed(move |index| {
+            let Some(w) = weak.upgrade() else { return };
+            let Ok(index) = usize::try_from(index) else {
+                return;
+            };
+            let mut info = w.get_info_data();
+            if get_info::remove_album_artist_performer(&mut info, index) {
+                w.set_info_data(info);
+                w.set_info_metadata_status("Album artist removed from the draft.".into());
                 w.set_info_metadata_error(false);
             }
         });

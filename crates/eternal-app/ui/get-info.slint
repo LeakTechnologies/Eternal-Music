@@ -237,6 +237,53 @@ component InfoPerformerChips inherits Rectangle {
     }
 }
 
+component PerformerEditor inherits VerticalLayout {
+    in property <string> title;
+    in property <[string]> names;
+    in-out property <string> new-name;
+    in-out property <bool> new-featured: false;
+    out property <length> chips-height: chips.height;
+    out property <bool> input-focused: add-field.input-focused;
+    callback added(string, bool);
+    callback removed(int);
+    callback step-focus(bool);
+    spacing: 3px;
+
+    chips := InfoPerformerChips {
+        label: root.title;
+        names: root.names;
+        editable: true;
+        removed(index) => { root.removed(index); }
+    }
+    add-field := InfoField {
+        label: "Add performer";
+        value <=> root.new-name;
+        step-focus(backwards) => { root.step-focus(backwards); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        height: 26px;
+        CheckBox {
+            text: "Featured guest";
+            checked <=> root.new-featured;
+            height: 24px;
+        }
+        Rectangle { horizontal-stretch: 1; }
+        add-button := Button {
+            text: "Add performer";
+            width: 112px;
+            height: 24px;
+            enabled: root.new-name != "";
+            clicked => {
+                root.added(root.new-name, root.new-featured);
+                root.new-name = "";
+            }
+        }
+    }
+
+    public function focus-input() { root.add-field.focus-input(); }
+}
+
 export component GetInfoPanel inherits FocusScope {
     in property <bool> save-confirmation-open: false;
     // Hide the year appended to the album title, but keep the explicit Year
@@ -255,8 +302,12 @@ export component GetInfoPanel inherits FocusScope {
     in-out property <bool> raw-tags-open: false;
     in-out property <string> new-performer-name: "";
     in-out property <bool> new-performer-featured: false;
+    in-out property <string> new-album-artist-name: "";
+    in-out property <bool> new-album-artist-featured: false;
     callback performer-added(string, bool);
     callback performer-removed(int);
+    callback album-artist-added(string, bool);
+    callback album-artist-removed(int);
     in property <string> metadata-status;
     in property <bool> metadata-error: false;
     in property <image> cover;
@@ -302,47 +353,49 @@ export component GetInfoPanel inherits FocusScope {
     /// tab so Tab and Shift+Tab feel like moving through a form.
     pure function focused-info-field() -> int {
         if (name-field.input-focused) { return 0; }
-        if (add-performer-field.input-focused) { return 1; }
-        if (year-field.input-focused) { return 2; }
-        if (track-number-field.input-focused) { return 3; }
-        if (disc-number-field.input-focused) { return 4; }
-        if (album-field.input-focused) { return 5; }
-        if (grouping-field.input-focused) { return 6; }
-        if (composer-field.input-focused) { return 7; }
-        if (comments-field.input-focused) { return 8; }
-        if (genre-field.input-focused) { return 9; }
-        if (compilation-field.input-focused) { return 10; }
-        if (explicit-check.input-focused) { return 11; }
-        if (raw-toggle.has-focus) { return 12; }
-        if (root.raw-tags-open && artist-field.input-focused) { return 13; }
-        if (root.raw-tags-open && album-artist-field.input-focused) { return 14; }
+        if (artist-editor.input-focused) { return 1; }
+        if (album-artist-editor.input-focused) { return 2; }
+        if (year-field.input-focused) { return 3; }
+        if (track-number-field.input-focused) { return 4; }
+        if (disc-number-field.input-focused) { return 5; }
+        if (album-field.input-focused) { return 6; }
+        if (grouping-field.input-focused) { return 7; }
+        if (composer-field.input-focused) { return 8; }
+        if (comments-field.input-focused) { return 9; }
+        if (genre-field.input-focused) { return 10; }
+        if (compilation-field.input-focused) { return 11; }
+        if (explicit-check.input-focused) { return 12; }
+        if (raw-toggle.has-focus) { return 13; }
+        if (root.raw-tags-open && artist-field.input-focused) { return 14; }
+        if (root.raw-tags-open && album-artist-field.input-focused) { return 15; }
         return -1;
     }
 
     function focus-info-field(index: int) {
         if (index == 0) { name-field.focus-input(); }
-        if (index == 1) { add-performer-field.focus-input(); }
-        if (index == 2) { year-field.focus-input(); }
-        if (index == 3) { track-number-field.focus-input(); }
-        if (index == 4) { disc-number-field.focus-input(); }
-        if (index == 5) { album-field.focus-input(); }
-        if (index == 6) { grouping-field.focus-input(); }
-        if (index == 7) { composer-field.focus-input(); }
-        if (index == 8) { comments-field.focus-input(); }
-        if (index == 9) { genre-field.focus-input(); }
-        if (index == 10) { compilation-field.focus-input(); }
-        if (index == 11) { explicit-check.focus-input(); }
-        if (index == 12) { raw-toggle.focus(); }
-        if (index == 13) { artist-field.focus-input(); }
-        if (index == 14) { album-artist-field.focus-input(); }
+        if (index == 1) { artist-editor.focus-input(); }
+        if (index == 2) { album-artist-editor.focus-input(); }
+        if (index == 3) { year-field.focus-input(); }
+        if (index == 4) { track-number-field.focus-input(); }
+        if (index == 5) { disc-number-field.focus-input(); }
+        if (index == 6) { album-field.focus-input(); }
+        if (index == 7) { grouping-field.focus-input(); }
+        if (index == 8) { composer-field.focus-input(); }
+        if (index == 9) { comments-field.focus-input(); }
+        if (index == 10) { genre-field.focus-input(); }
+        if (index == 11) { compilation-field.focus-input(); }
+        if (index == 12) { explicit-check.focus-input(); }
+        if (index == 13) { raw-toggle.focus(); }
+        if (index == 14) { artist-field.focus-input(); }
+        if (index == 15) { album-artist-field.focus-input(); }
     }
 
     function move-info-focus(index: int, backwards: bool) {
         let step = backwards ? -1 : 1;
         let next = index + step;
         if (next < 0) { info.focus(); return; }
-        if (!root.raw-tags-open && step > 0 && index >= 12) { okay.focus(); return; }
-        if (next > 14) { okay.focus(); return; }
+        if (!root.raw-tags-open && step > 0 && index >= 13) { okay.focus(); return; }
+        if (next > 15) { okay.focus(); return; }
         root.focus-info-field(next);
     }
 
@@ -353,7 +406,7 @@ export component GetInfoPanel inherits FocusScope {
             // panel otherwise advances between its tabs and action buttons.
             if (root.current-tab == 1 && root.focused-info-field() >= 0) { reject; }
             if (root.current-tab == 1 && info.has-focus) {
-                root.focus-info-field(event.modifiers.shift ? (root.raw-tags-open ? 14 : 11) : 0);
+                root.focus-info-field(event.modifiers.shift ? (root.raw-tags-open ? 15 : 12) : 0);
                 return accept;
             }
             let current = summary.has-focus ? 0 : (info.has-focus ? 1 : (artwork.has-focus ? 2 : (previous.has-focus ? 3 : (next.has-focus ? 4 : (okay.has-focus ? 5 : (cancel.has-focus ? 6 : (gallery.has-focus ? 8 : 7)))))));
@@ -433,7 +486,7 @@ export component GetInfoPanel inherits FocusScope {
             vertical-stretch: 1;
             content-width: Math.max(0px, self.width - 14px);
             content-height: root.current-tab == 6 ? self.height
-                : Math.max(330px, self.height) + (root.current-tab == 1 ? info-artist-chips.height + info-album-artist-chips.height + 140px + (root.raw-tags-open ? 124px : 0px) : 0px);
+                : Math.max(330px, self.height) + (root.current-tab == 1 ? artist-editor.chips-height + album-artist-editor.chips-height + 214px + (root.raw-tags-open ? 124px : 0px) : 0px);
             Rectangle {
                 width: body.content-width; height: body.content-height;
                 if root.current-tab == 0: VerticalLayout {
@@ -481,53 +534,39 @@ export component GetInfoPanel inherits FocusScope {
                     visible: root.current-tab == 1;
                     padding: 4px; spacing: 3px;
                     name-field := InfoField { label: "Name"; value <=> root.data.name; step-focus(backwards) => { root.move-info-focus(0, backwards); } }
-                    info-artist-chips := InfoPerformerChips {
-                        label: "Artist";
+                    artist-editor := PerformerEditor {
+                        title: "Artist";
                         names: root.data.artist-chips;
-                        editable: true;
+                        new-name <=> root.new-performer-name;
+                        new-featured <=> root.new-performer-featured;
+                        added(name, featured) => { root.performer-added(name, featured); }
                         removed(index) => { root.performer-removed(index); }
-                    }
-                    add-performer-field := InfoField {
-                        label: "Add performer";
-                        value <=> root.new-performer-name;
                         step-focus(backwards) => { root.move-info-focus(1, backwards); }
                     }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        height: 26px;
-                        CheckBox {
-                            text: "Featured guest";
-                            checked <=> root.new-performer-featured;
-                            height: 24px;
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        add-performer-button := Button {
-                            text: "Add performer";
-                            width: 112px;
-                            height: 24px;
-                            enabled: root.new-performer-name != "";
-                            clicked => {
-                                root.performer-added(root.new-performer-name, root.new-performer-featured);
-                                root.new-performer-name = "";
-                            }
-                        }
+                    album-artist-editor := PerformerEditor {
+                        title: "Album Artist";
+                        names: root.data.album-artist-chips;
+                        new-name <=> root.new-album-artist-name;
+                        new-featured <=> root.new-album-artist-featured;
+                        added(name, featured) => { root.album-artist-added(name, featured); }
+                        removed(index) => { root.album-artist-removed(index); }
+                        step-focus(backwards) => { root.move-info-focus(2, backwards); }
                     }
-                    info-album-artist-chips := InfoPerformerChips { label: "Album Artist"; names: root.data.album-artist-chips; }
                     HorizontalLayout {
                         spacing: 12px;
-                        year-field := InfoField { label: "Year"; value <=> root.data.year; width: 84px; step-focus(backwards) => { root.move-info-focus(2, backwards); } }
-                        track-number-field := InfoField { label: "Track Number"; value <=> root.data.track-number; width: 84px; step-focus(backwards) => { root.move-info-focus(3, backwards); } }
-                        disc-number-field := InfoField { label: "Disc Number"; value <=> root.data.disc-number; width: 84px; step-focus(backwards) => { root.move-info-focus(4, backwards); } }
+                        year-field := InfoField { label: "Year"; value <=> root.data.year; width: 84px; step-focus(backwards) => { root.move-info-focus(3, backwards); } }
+                        track-number-field := InfoField { label: "Track Number"; value <=> root.data.track-number; width: 84px; step-focus(backwards) => { root.move-info-focus(4, backwards); } }
+                        disc-number-field := InfoField { label: "Disc Number"; value <=> root.data.disc-number; width: 84px; step-focus(backwards) => { root.move-info-focus(5, backwards); } }
                         Rectangle { horizontal-stretch: 1; }
                     }
-                    album-field := InfoField { label: "Album"; value <=> root.data.album; step-focus(backwards) => { root.move-info-focus(5, backwards); } }
-                    grouping-field := InfoField { label: "Grouping"; value <=> root.data.grouping; step-focus(backwards) => { root.move-info-focus(6, backwards); } }
-                    composer-field := InfoField { label: "Composer"; value <=> root.data.composer; step-focus(backwards) => { root.move-info-focus(7, backwards); } }
-                    comments-field := InfoField { label: "Comments"; value <=> root.data.comments; multiline: true; step-focus(backwards) => { root.move-info-focus(8, backwards); } }
+                    album-field := InfoField { label: "Album"; value <=> root.data.album; step-focus(backwards) => { root.move-info-focus(6, backwards); } }
+                    grouping-field := InfoField { label: "Grouping"; value <=> root.data.grouping; step-focus(backwards) => { root.move-info-focus(7, backwards); } }
+                    composer-field := InfoField { label: "Composer"; value <=> root.data.composer; step-focus(backwards) => { root.move-info-focus(8, backwards); } }
+                    comments-field := InfoField { label: "Comments"; value <=> root.data.comments; multiline: true; step-focus(backwards) => { root.move-info-focus(9, backwards); } }
                     HorizontalLayout {
                         spacing: 12px;
-                        genre-field := InfoField { label: "Genre"; value <=> root.data.genre; horizontal-stretch: 1; step-focus(backwards) => { root.move-info-focus(9, backwards); } }
-                        compilation-field := InfoField { label: "Part of a compilation"; value <=> root.data.compilation; width: 150px; step-focus(backwards) => { root.move-info-focus(10, backwards); } }
+                        genre-field := InfoField { label: "Genre"; value <=> root.data.genre; horizontal-stretch: 1; step-focus(backwards) => { root.move-info-focus(10, backwards); } }
+                        compilation-field := InfoField { label: "Part of a compilation"; value <=> root.data.compilation; width: 150px; step-focus(backwards) => { root.move-info-focus(11, backwards); } }
                     }
                     HorizontalLayout {
                         spacing: 10px;
@@ -537,7 +576,7 @@ export component GetInfoPanel inherits FocusScope {
                             checked <=> root.data.explicit;
                             known: root.data.explicit-known;
                             changed(checked) => { root.data.explicit-known = true; }
-                            step-focus(backwards) => { root.move-info-focus(11, backwards); }
+                            step-focus(backwards) => { root.move-info-focus(12, backwards); }
                         }
                         if root.data.explicit-known: Rectangle {
                             width: clear-text.preferred-width + 10px;
@@ -571,8 +610,8 @@ export component GetInfoPanel inherits FocusScope {
                     VerticalLayout {
                         visible: root.raw-tags-open;
                         spacing: 3px;
-                        artist-field := InfoField { label: "Raw Artist"; value <=> root.data.artist; step-focus(backwards) => { root.move-info-focus(13, backwards); } }
-                        album-artist-field := InfoField { label: "Raw Album Artist"; value <=> root.data.album-artist; step-focus(backwards) => { root.move-info-focus(14, backwards); } }
+                        artist-field := InfoField { label: "Raw Artist"; value <=> root.data.artist; step-focus(backwards) => { root.move-info-focus(14, backwards); } }
+                        album-artist-field := InfoField { label: "Raw Album Artist"; value <=> root.data.album-artist; step-focus(backwards) => { root.move-info-focus(15, backwards); } }
                     }
                     if root.metadata-status != "": Text {
                         text: root.metadata-status;
