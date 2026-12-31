@@ -781,12 +781,12 @@ internal fun AlbumSortFilterBar(
     TextButton(
       onClick = onFilter,
       contentPadding = PaddingValues(horizontal = 8.dp),
-      modifier = Modifier.height(40.dp),
+      modifier = Modifier.heightIn(min = 48.dp),
     ) { Text(if (filterCount > 0) "Filter ($filterCount)" else "Filter") }
     TextButton(
       onClick = onSort,
       contentPadding = PaddingValues(horizontal = 8.dp),
-      modifier = Modifier.height(40.dp),
+      modifier = Modifier.heightIn(min = 48.dp),
     ) { Text("Sort: $sortLabel") }
   }
 }
@@ -808,9 +808,9 @@ private fun CompactBrowseHeader(
   onToggle: () -> Unit,
 ) {
   Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (compact) 0.dp else 2.dp, bottom = 2.dp)) {
-    CompactSearchField(query, hint, onQuery, height = if (compact) 40.dp else 46.dp)
+    CompactSearchField(query, hint, onQuery, height = 48.dp)
     Row(
-      Modifier.fillMaxWidth().heightIn(min = if (compact) 32.dp else 40.dp),
+      Modifier.fillMaxWidth().heightIn(min = 48.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(count, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
@@ -818,7 +818,7 @@ private fun CompactBrowseHeader(
         TextButton(
           onClick = onFilter,
           contentPadding = PaddingValues(horizontal = 8.dp),
-          modifier = Modifier.height(40.dp),
+          modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(filterLabel) }
       }
       if (sortLabel != null) {
@@ -826,7 +826,7 @@ private fun CompactBrowseHeader(
           TextButton(
             onClick = onSort,
             contentPadding = PaddingValues(horizontal = 8.dp),
-            modifier = Modifier.height(40.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
           ) { Text("Sort: $sortLabel") }
         } else {
           Text(sortLabel, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -845,18 +845,21 @@ internal fun CompactSearchField(
   query: String,
   hint: String,
   onQuery: (String) -> Unit,
-  height: androidx.compose.ui.unit.Dp = 46.dp,
+  height: androidx.compose.ui.unit.Dp = 48.dp,
   modifier: Modifier = Modifier,
 ) {
   val keyboard = LocalSoftwareKeyboardController.current
   val focusManager = LocalFocusManager.current
   Surface(
-    modifier = modifier.fillMaxWidth().height(height),
+    modifier = modifier.fillMaxWidth().heightIn(min = height),
     shape = RoundedCornerShape(12.dp),
     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
   ) {
-    Row(Modifier.fillMaxSize().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = height).padding(start = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       Icon(Icons.Filled.Search, contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
       BasicTextField(
@@ -882,7 +885,7 @@ internal fun CompactSearchField(
         },
       )
       if (query.isNotEmpty()) {
-        IconButton(onClick = { onQuery("") }, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = { onQuery("") }, modifier = Modifier.size(48.dp)) {
           Icon(Icons.Filled.Close, contentDescription = "Clear search",
             tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }

@@ -311,7 +311,7 @@ private fun EternalBottomBar(destinations: List<EternalBottomDestination>) {
   Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
       HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-      Row(Modifier.fillMaxWidth().height(60.dp)) {
+      Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
         destinations.forEach { destination ->
           Column(
             Modifier
@@ -3044,23 +3044,25 @@ internal fun MiniPlayer(
   )
   val background = MaterialTheme.colorScheme.background
   val themePrimary = MaterialTheme.colorScheme.primary
-  val vibrant = remember(palette, background) { playerBackdrop(palette?.vibrant, background) }
-  val muted = remember(palette, background) { playerBackdrop(palette?.muted, background) }
-  val accent = remember(palette, background, themePrimary) {
+  val miniSurface = remember(palette, background) { playerSurface(palette?.muted, background) }
+  val vibrant = remember(palette, miniSurface) { playerBackdrop(palette?.vibrant, miniSurface) }
+  val muted = remember(palette, miniSurface) { playerBackdrop(palette?.muted, miniSurface) }
+  val accent = remember(palette, miniSurface, themePrimary) {
     readableAccent(
       palette?.vibrant?.blend(Color.White, 0.55f) ?: themePrimary,
-      background,
+      miniSurface,
     )
   }
-  val miniSurface = remember(palette, background) { playerSurface(palette?.muted, background) }
   val miniInk = remember(miniSurface) { playerInk(miniSurface) }
   val miniSecondary = remember(miniSurface) {
     readableAccent(miniSurface.blend(Color.White, 0.88f), miniSurface, minimum = 6f)
   }
   val miniAccent = remember(accent, miniSurface) { readableAccent(accent, miniSurface, minimum = 5f) }
-  val miniScrimTone = remember(miniSurface, background) { miniSurface.blend(background, 0.35f) }
-  val miniScrim = remember(palette) {
-    (paletteContrastAlpha(palette) + 0.08f).coerceAtMost(0.58f)
+  val miniLavaTones = remember(palette, vibrant, muted, accent) {
+    palette?.colors.orEmpty().take(8) + listOf(vibrant, muted, accent)
+  }
+  val miniScrim = remember(miniLavaTones, miniSurface, miniInk) {
+    maxOf(0.12f, playerLavaScrimAlpha(miniLavaTones, miniSurface, miniInk))
   }
   val horizontalSwipe = rememberHorizontalNavigationSwipe(
     onPrevious = onSwipePrevious,
@@ -3103,7 +3105,7 @@ internal fun MiniPlayer(
           vibrant = vibrant,
           muted = muted,
           accent = accent,
-          background = background,
+          background = miniSurface,
           active = playback.isPlaying && lavaActive,
           colors = palette?.colors.orEmpty().take(8),
           neutral = palette?.neutral,
@@ -3114,7 +3116,7 @@ internal fun MiniPlayer(
         )
       }
       Box(
-        Modifier.matchParentSize().background(miniScrimTone.copy(alpha = miniScrim)),
+        Modifier.matchParentSize().background(miniSurface.copy(alpha = miniScrim)),
       )
     Column(Modifier.fillMaxWidth()) {
       Row(
@@ -3171,10 +3173,10 @@ internal fun MiniPlayer(
             )
           }
         }
-        IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp)) {
           Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous", tint = miniInk, modifier = Modifier.size(22.dp))
         }
-        IconButton(onClick = onTogglePlay, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onTogglePlay, modifier = Modifier.size(48.dp)) {
           Icon(
             if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
             contentDescription = if (playback.isPlaying) "Pause" else "Play",
@@ -3182,10 +3184,10 @@ internal fun MiniPlayer(
             modifier = Modifier.size(24.dp),
           )
         }
-        IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
           Icon(Icons.Filled.SkipNext, contentDescription = "Next", tint = miniInk, modifier = Modifier.size(22.dp))
         }
-        IconButton(onClick = onExpand, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onExpand, modifier = Modifier.size(48.dp)) {
           Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Expand player", tint = miniInk, modifier = Modifier.size(22.dp))
         }
       }
@@ -3406,7 +3408,7 @@ private fun PlayerPanelSheet(
 @Composable
 private fun PlayerPanelDismissHandle() {
   Box(
-    Modifier.fillMaxWidth().height(36.dp),
+    Modifier.fillMaxWidth().heightIn(min = 48.dp),
     contentAlignment = Alignment.Center,
   ) {
     Box(
@@ -3799,7 +3801,7 @@ private fun PlayerPanelInfo(
           savingRating = false
         }
       }
-      Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+      Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (!halfFilled) {
           Icon(
             imageVector = if (filled) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -4019,10 +4021,16 @@ internal fun FullPlayer(
   val secondaryInk = remember(surface) { playerSecondaryInk(surface) }
   val accent = readableAccent(
     palette?.vibrant?.blend(Color.White, 0.55f) ?: baseColors.primary,
-    background,
+    surface,
   )
-  val vibrant = remember(artVibrant, background) { playerBackdrop(artVibrant, background) }
-  val muted = remember(artMuted, background) { playerBackdrop(artMuted, background) }
+  val vibrant = remember(artVibrant, surface) { playerBackdrop(artVibrant, surface) }
+  val muted = remember(artMuted, surface) { playerBackdrop(artMuted, surface) }
+  val lavaTones = remember(palette, vibrant, muted, accent) {
+    palette?.colors.orEmpty().take(8) + listOf(vibrant, muted, accent)
+  }
+  val lavaScrim = remember(lavaTones, surface, ink) {
+    maxOf(0.12f, playerLavaScrimAlpha(lavaTones, surface, ink))
+  }
   var showQuality by rememberSaveable { mutableStateOf(false) }
   var showPanel by rememberSaveable { mutableStateOf(false) }
   var showConnect by rememberSaveable { mutableStateOf(false) }
@@ -4139,7 +4147,7 @@ internal fun FullPlayer(
           vibrant = vibrant,
           muted = muted,
           accent = accent,
-          background = background,
+          background = surface,
           active = playback.isPlaying && !lavaPaused,
           colors = palette?.colors.orEmpty().take(8),
           neutral = palette?.neutral,
@@ -4151,6 +4159,7 @@ internal fun FullPlayer(
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
           Color.White.copy(alpha = 0.025f), Color.Transparent, Color.Transparent,
         ))))
+        Box(Modifier.fillMaxSize().background(surface.copy(alpha = lavaScrim)))
       }
 
       if (availableWidth > availableHeight) {
@@ -5090,7 +5099,7 @@ private fun PlayerPanelHandle(
   val threshold = with(LocalDensity.current) { 36.dp.toPx() }
   var drag by remember { mutableFloatStateOf(0f) }
   Box(
-    modifier.fillMaxWidth().height(44.dp)
+    modifier.fillMaxWidth().heightIn(min = 48.dp)
       .semantics { contentDescription = "Swipe up for info, lyrics and credits" }
       .pointerInput(onOpen, enabled) {
         if (!enabled) return@pointerInput
@@ -5135,7 +5144,7 @@ private fun QualityChip(
     Surface(
       shape = RoundedCornerShape(50),
       color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
-      modifier = Modifier.clickable(onClick = onClick),
+      modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = onClick),
     ) {
       Row(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -5199,7 +5208,7 @@ private fun QualityChip(
     Surface(
       shape = RoundedCornerShape(50),
       color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
-      modifier = Modifier.weight(1f).widthIn(max = 190.dp).clickable(onClick = onDeviceClick),
+      modifier = Modifier.weight(1f).widthIn(max = 190.dp).heightIn(min = 48.dp).clickable(onClick = onDeviceClick),
     ) {
       Row(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -6745,7 +6754,8 @@ internal fun readableAccent(
 internal fun controlInk(accent: Color): Color {
   val dark = Color(0xFF11111B)
   val light = Color(0xFFF5F5F5)
-  return if (contrastRatio(accent, dark) >= contrastRatio(accent, light)) dark else light
+  val preferred = if (contrastRatio(accent, dark) >= contrastRatio(accent, light)) dark else light
+  return readableAccent(preferred, accent, minimum = 4.5f)
 }
 
 /**

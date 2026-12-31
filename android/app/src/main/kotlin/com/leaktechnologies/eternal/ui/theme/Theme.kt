@@ -312,7 +312,7 @@ private fun schemeFromPalette(theme: ThemeChoice): ColorScheme? {
   )
 }
 
-private fun schemeFor(theme: ThemeChoice): ColorScheme = when (theme.id) {
+private fun rawSchemeFor(theme: ThemeChoice): ColorScheme = when (theme.id) {
   "catppuccin-mocha" -> CatppuccinMochaColors
   "nord" -> NordColors
   "tokyo-night" -> TokyoNightColors
@@ -323,6 +323,15 @@ private fun schemeFor(theme: ThemeChoice): ColorScheme = when (theme.id) {
   "eternal-dark" -> EternalDarkColors
   else -> schemeFromPalette(theme) ?: EternalDarkColors
 }
+
+private val accessibleSchemes: Map<String, ColorScheme> by lazy {
+  ThemeChoice.entries.associate { theme ->
+    theme.id to AccessibleTheme.normalizeScheme(rawSchemeFor(theme))
+  }
+}
+
+private fun schemeFor(theme: ThemeChoice): ColorScheme =
+  accessibleSchemes[theme.id] ?: AccessibleTheme.normalizeScheme(EternalDarkColors)
 
 /** Five representative swatches for the compact theme picker. */
 internal fun themePreviewColors(theme: ThemeChoice): List<Color> {

@@ -281,23 +281,35 @@ decision changes; it is not a prerequisite for the current work.
 
 ## Visual direction
 
-The current Android theme offers **Eternal Light** and **Eternal Dark** from
-Settings > Appearance. An absent preference keeps the established dark
-appearance, and the choice is stored on the phone and restored at launch.
-Millennium is desktop-only. The complete Material surface-container set is part
-of each palette so dialogs and chips do not fall back to the baseline lavender
-family, and the system bar icon style follows the chosen lightness. Cross-device
-appearance sync is not implemented; the shared stable identifiers are ready for
-it. Cover-derived full-player backgrounds and active controls remain separate
-from the selected appearance.
+The Android theme catalogue now offers all 65 shared appearances from
+Settings > Appearance, with **Eternal Light** and **Eternal Dark** as the
+concrete core themes and the imported palettes switchable alongside them. An
+absent preference keeps the established dark appearance, and the choice is
+stored on the phone and restored at launch. Every resolved palette runs through
+`AccessibleTheme`: palette surfaces keep their identity while ink, accent,
+status, caution, selection and tooltip roles are fitted to WCAG AA on their
+paired surfaces. The handcrafted Material schemes (Eternal Light/Dark and the
+named core schemes) go through the same `ColorScheme` contrast pass; Android TV
+shares the corrected palette. The complete Material surface-container set is
+part of each palette so dialogs and chips do not fall back to the baseline
+lavender family, and the system bar icon style follows the chosen lightness.
+Cross-device appearance sync is not implemented; the shared stable identifiers
+are ready for it. Cover-derived full-player backgrounds and active controls
+remain separate from the selected appearance but use the same contrast rules.
 
 The full-player and mini-player backgrounds evaluate the same eight artwork
 centres and wide independent drift paths as the TV field. The mobile renderer
 builds a higher-resolution normalized Gaussian mesh each frame and filters it
 up, so it remains a normal Compose layer rather than a separate GL surface and
-still moves and clips with the draggable player. The mini-player applies the
-same palette-derived contrast scrim so its title, artist and controls remain
-readable over bright covers.
+still moves and clips with the draggable player. Both player surfaces now use a
+dark artwork-derived surface as the lava base and compute a surface-coloured
+scrim with `playerLavaScrimAlpha`: it mirrors the TV shader's subdued tones and
+solves for the smallest overlay that keeps every field tone at >= 4.5:1 against
+the player ink. The same contrast family guards `playerInk` (7:1),
+`playerSecondaryInk` (4.5:1), `readableAccent` and `controlInk` (4.5:1) in
+`PlayerContrastTest`. Phone players, context sheets and primary controls use
+48 dp targets and let text-bearing search/button surfaces grow with the system
+font scale instead of pinning legacy 40 dp heights.
 
 Settings > Library > Album titles controls whether the full player appends the
 release year to the album name. The default is on, matching the existing

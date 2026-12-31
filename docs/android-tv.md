@@ -22,6 +22,9 @@ readiness from source alone.
   when empty), never a missing-art tile. `cover_track_id` is carried in the
   protocol for a future custom-cover picker; the generated cover remains the
   default.
+- The shared `AccessibleTheme` pass also normalises the TV palette roles because
+  TV activities use the same `EternalTheme` resolver; D-pad focus and card
+  sizing stay TV-specific.
 - The full player uses the blurred artwork backdrop, palette-derived accent,
   squared-off missing-art fallback and a compact technical line. It exposes
   shuffle, repeat, queue, previous/play/next, seek progress and close. The seek

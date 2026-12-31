@@ -10,7 +10,11 @@ data class ThemePalette(
   val isDark: Boolean,
   val roles: Map<String, Color>,
 ) {
-  fun color(role: String): Color = roles[role] ?: Color.Magenta
+  /** Roles after the shared WCAG accessibility pass; raw roles stay available for provenance. */
+  val accessibleRoles: Map<String, Color> by lazy { AccessibleTheme.normalize(roles) }
+
+  fun color(role: String): Color = accessibleRoles[role] ?: Color.Magenta
+  fun rawColor(role: String): Color = roles[role] ?: Color.Magenta
 }
 
 object ThemeCatalog {
@@ -36,14 +40,14 @@ object ThemeCatalog {
         "lcd_wordmark" to Color(0XFF4D6661),
         "lcd_wordmark_highlight" to Color(0XB8FFFFFF),
         "secondary_ink" to Color(0XFF475B56),
-        "muted_ink" to Color(0XFF647A75),
+        "muted_ink" to Color(0XFF596F6A),
         "caution_background" to Color(0XFFFFF3F6),
         "caution_hover" to Color(0XFFFCE7ED),
         "caution_pressed" to Color(0XFFF7D5DF),
         "caution_border" to Color(0XFFDFB8C3),
         "caution_ink" to Color(0XFF814656),
         "disabled_ink" to Color(0XFFA8B6B2),
-        "caption_ink" to Color(0XFF607570),
+        "caption_ink" to Color(0XFF586D68),
         "status" to Color(0XFFE9F1EE),
         "status_ink" to Color(0XFF5A6E69),
         "accent" to Color(0XFF007C72),
@@ -124,17 +128,17 @@ object ThemeCatalog {
         "lcd_wordmark" to Color(0XFF5C666A),
         "lcd_wordmark_highlight" to Color(0XB8FFFFFF),
         "secondary_ink" to Color(0XFF555555),
-        "muted_ink" to Color(0XFF808080),
+        "muted_ink" to Color(0XFF6A6B6F),
         "caution_background" to Color(0XFFFFF3F6),
         "caution_hover" to Color(0XFFFCE7ED),
         "caution_pressed" to Color(0XFFF7D5DF),
         "caution_border" to Color(0XFFDFB8C3),
         "caution_ink" to Color(0XFF814656),
         "disabled_ink" to Color(0XFFADADAD),
-        "caption_ink" to Color(0XFF7D8288),
+        "caption_ink" to Color(0XFF666A70),
         "status" to Color(0XFFEDEDED),
         "status_ink" to Color(0XFF666666),
-        "accent" to Color(0XFF137CC4),
+        "accent" to Color(0XFF0D76BF),
         "accent_ink" to Color(0XFFFFFFFF),
         "success_ink" to Color(0XFF2F7D32),
         "danger_ink" to Color(0XFFB23A48),

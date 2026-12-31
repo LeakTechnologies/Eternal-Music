@@ -527,6 +527,7 @@ private fun ContextSheet(
               onDismiss()
               action.onClick()
             }
+            .heightIn(min = 48.dp)
             .padding(horizontal = 8.dp, vertical = 7.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {

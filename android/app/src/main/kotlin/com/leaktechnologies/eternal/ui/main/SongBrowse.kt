@@ -111,7 +111,7 @@ internal fun SongsView(
       )
       Spacer(Modifier.width(4.dp))
       Box {
-        IconButton(onClick = { filtersOpen = true }, modifier = Modifier.size(44.dp)) {
+        IconButton(onClick = { filtersOpen = true }, modifier = Modifier.size(48.dp)) {
           Icon(
             Icons.Filled.FilterList,
             contentDescription = "Filter songs",

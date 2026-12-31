@@ -1,6 +1,6 @@
 # Eternal for Android
 
-Status: **working development preview**, Android `0.1.301` (302). The client
+Status: **working development preview**, Android `0.1.302` (303). The client
 pairs with a desktop host, restores its connection, browses Home and library
 categories, opens albums/artists and streams through a shared MediaSession
 playback service.
@@ -15,7 +15,10 @@ mobile client.
 The current artwork/gesture pass resets covers per track, adds left/right
 swipes on full-player artwork, and supplies authenticated artwork to Android
 system media. Mini/full players, artwork, seek, shuffle/repeat, queue inspection
-and Original / Mobile streaming profiles exist.
+and Original / Mobile streaming profiles exist. The mobile accessibility pass
+normalises all 65 themes to WCAG AA, raises primary phone targets to 48 dp,
+scales search/action surfaces with system font size, and guards the mini/full
+player lava scrim and player inks against bright artwork tones.
 
 See [mobile integration](../docs/mobile-integration.md),
 [Android TV](../docs/android-tv.md),

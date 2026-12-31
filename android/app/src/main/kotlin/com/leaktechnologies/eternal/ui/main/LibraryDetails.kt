@@ -153,13 +153,13 @@ internal fun PlaylistDetail(
               if (showAdd) {
                 OutlinedButton(
                   onClick = onAddSongs,
-                  modifier = Modifier.weight(1f).height(40.dp),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) { Text("Add songs") }
               }
               if (showDownload) {
                 OutlinedButton(
                   onClick = { setAutoDownload(playlist.id, !autoDownload) },
-                  modifier = Modifier.weight(1f).height(40.dp),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
                   Icon(
                     if (autoDownload) Icons.Filled.Sync else Icons.Filled.Download,
@@ -853,17 +853,21 @@ internal fun ArtistDetail(artist: String, tracks: List<CatalogTrack>, client: Sy
               )
               IconButton(
                 onClick = { pickArtistImage.launch("image/*") },
-                modifier = Modifier
-                  .align(Alignment.BottomEnd)
-                  .size(30.dp)
-                  .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), CircleShape),
+                modifier = Modifier.align(Alignment.BottomEnd),
               ) {
-                Icon(
-                  Icons.Filled.Edit,
-                  contentDescription = "Set artist image",
-                  tint = MaterialTheme.colorScheme.onSurface,
-                  modifier = Modifier.size(16.dp),
-                )
+                Box(
+                  Modifier
+                    .size(30.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), CircleShape),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = "Set artist image",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp),
+                  )
+                }
               }
             }
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -1134,17 +1138,21 @@ private fun ArtistDetailLandscape(
           )
           IconButton(
             onClick = onSetImage,
-            modifier = Modifier
-              .align(Alignment.BottomEnd)
-              .size(36.dp)
-              .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), CircleShape),
+            modifier = Modifier.align(Alignment.BottomEnd),
           ) {
-            Icon(
-              Icons.Filled.Edit,
-              contentDescription = "Set artist image",
-              tint = MaterialTheme.colorScheme.onSurface,
-              modifier = Modifier.size(18.dp),
-            )
+            Box(
+              Modifier
+                .size(36.dp)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), CircleShape),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                Icons.Filled.Edit,
+                contentDescription = "Set artist image",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp),
+              )
+            }
           }
         }
         Text(
@@ -1575,7 +1583,8 @@ private fun DetailBar(
     Text(
       label,
       style = MaterialTheme.typography.titleMedium,
-      modifier = Modifier.weight(1f).clickable(onClick = onBack).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+      modifier = Modifier.weight(1f).clickable(onClick = onBack).heightIn(min = 48.dp)
+        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
     )
     onMore?.let {
       IconButton(onClick = it) {
@@ -1597,7 +1606,7 @@ private fun CollectionActions(kind: String, onPlay: () -> Unit, onShuffle: () ->
   ) {
     Button(
       onClick = onPlay,
-      modifier = Modifier.weight(1f).then(if (compact) Modifier.height(40.dp) else Modifier),
+      modifier = Modifier.weight(1f).then(if (compact) Modifier.heightIn(min = 48.dp) else Modifier),
       colors = if (accent != null) {
         ButtonDefaults.buttonColors(
           containerColor = accent,
@@ -1612,7 +1621,7 @@ private fun CollectionActions(kind: String, onPlay: () -> Unit, onShuffle: () ->
     }
     OutlinedButton(
       onClick = onShuffle,
-      modifier = Modifier.weight(1f).then(if (compact) Modifier.height(40.dp) else Modifier),
+      modifier = Modifier.weight(1f).then(if (compact) Modifier.heightIn(min = 48.dp) else Modifier),
       colors = if (accent != null) {
         ButtonDefaults.outlinedButtonColors(contentColor = accent)
       } else {

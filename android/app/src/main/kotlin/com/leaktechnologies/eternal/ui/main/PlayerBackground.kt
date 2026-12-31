@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import com.leaktechnologies.eternal.tv.TvLavaBackground
+import com.leaktechnologies.eternal.tv.subduedLavaTone
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -102,6 +103,32 @@ internal fun paletteContrastAlpha(palette: ArtworkPalette?): Float {
   val peak = tones.maxOf { it.luminance() }
   val luminance = average * 0.55f + peak * 0.45f
   return 0.16f + ((luminance - 0.16f) / 0.74f).coerceIn(0f, 1f) * 0.34f
+}
+
+/**
+ * The scrim strength needed for the actual lava field behind player text.
+ * Mirrors the TV shader's subdued palette before solving for the smallest
+ * surface-coloured overlay that keeps every field tone readable at AA.
+ */
+internal fun playerLavaScrimAlpha(
+  tones: List<Color>,
+  surface: Color,
+  ink: Color,
+  minimum: Float = 4.6f,
+): Float {
+  val field = tones.take(8).ifEmpty { listOf(surface) }
+    .map { subduedLavaTone(it.blend(surface, 0f), surface) }
+  fun worstContrast(alpha: Float): Float =
+    field.minOf { contrastRatio(ink, it.blend(surface, alpha)) }
+  if (worstContrast(0f) >= minimum) return 0f
+  if (worstContrast(1f) < minimum) return 1f
+  var low = 0f
+  var high = 1f
+  repeat(20) {
+    val mid = (low + high) / 2f
+    if (worstContrast(mid) >= minimum) high = mid else low = mid
+  }
+  return high
 }
 
 private data class LavaCentre(
