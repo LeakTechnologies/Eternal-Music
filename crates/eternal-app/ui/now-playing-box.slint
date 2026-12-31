@@ -29,7 +29,7 @@ export component NowPlayingBox inherits Rectangle {
     background: Tokens.sidebar;
     // The height follows the cover, so the artwork grows with the sidebar
     // without the layout having to be told a number.
-    height: root.label-top + 14px + root.gap + root.side + root.gap;
+    height: root.label-top + 16px + root.gap + root.side + root.gap;
 
     Rectangle {
         y: 0;
@@ -43,14 +43,14 @@ export component NowPlayingBox inherits Rectangle {
         y: root.label-top;
         text: "NOW PLAYING";
         color: Tokens.caption-ink;
-        font-size: 9px;
+        font-size: 10px;
         font-weight: Tokens.font-weight-medium;
         letter-spacing: 0.6px;
     }
 
     Rectangle {
         x: root.art-inset;
-        y: root.label-top + 14px + root.gap;
+        y: root.label-top + 16px + root.gap;
         width: root.side;
         height: root.side;
         clip: true;

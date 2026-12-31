@@ -579,6 +579,12 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
             .map(SharedString::from)
             .collect::<Vec<_>>(),
     ));
+    let codec_chips = Rc::new(VecModel::from(
+        codec_chips(track)
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
+    ));
     InfoData {
         name: track.display_name().into(),
         artist: text(&track.artist),
@@ -639,7 +645,7 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
         ]),
         artist_chips: performer_chips.into(),
         album_artist_chips: album_artist_chips.into(),
-        codec_chips: codec_chips(track).into(),
+        codec_chips: codec_chips.into(),
     }
 }
 

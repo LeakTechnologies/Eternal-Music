@@ -176,4 +176,62 @@ mod tests {
         assert_eq!(normalize("future-theme"), DEFAULT_NEW);
         assert_eq!(normalize(""), DEFAULT_NEW);
     }
+
+    #[test]
+    fn core_themes_keep_semantic_text_contrast_at_or_above_aa() {
+        let luminance = |colour: slint::Color| {
+            let channel = |value: u8| {
+                let value = value as f32 / 255.0;
+                if value <= 0.03928 {
+                    value / 12.92
+                } else {
+                    ((value + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * channel(colour.red())
+                + 0.7152 * channel(colour.green())
+                + 0.0722 * channel(colour.blue())
+        };
+        let contrast = |left: slint::Color, right: slint::Color| {
+            let left = luminance(left);
+            let right = luminance(right);
+            (left.max(right) + 0.05) / (left.min(right) + 0.05)
+        };
+        let pairs = [
+            ("ink", "canvas"),
+            ("ink", "sidebar"),
+            ("ink", "chrome_top"),
+            ("ink", "sidebar_selection"),
+            ("secondary_ink", "canvas"),
+            ("muted_ink", "canvas"),
+            ("muted_ink", "sidebar"),
+            ("caption_ink", "sidebar"),
+            ("accent_ink", "accent"),
+            ("selection_ink", "selection"),
+            ("status_ink", "status"),
+        ];
+        for id in [
+            "eternal-light",
+            "eternal-dark",
+            "millennium",
+            "catppuccin-mocha",
+        ] {
+            let theme = spec(id).expect("core theme exists");
+            for (foreground, background) in pairs {
+                let color = |role: &str| {
+                    theme
+                        .colors
+                        .get(role)
+                        .and_then(|value| value.as_str())
+                        .and_then(parse_color)
+                        .unwrap_or_else(|| panic!("{id} is missing {role}"))
+                };
+                let ratio = contrast(color(foreground), color(background));
+                assert!(
+                    ratio >= 4.5,
+                    "{id}: {foreground} on {background} is {ratio:.2}:1"
+                );
+            }
+        }
+    }
 }

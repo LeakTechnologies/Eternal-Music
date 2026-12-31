@@ -452,9 +452,11 @@ Regression guard: `tests::player_bar_lava_follows_playing_track_not_view_palette
 Get Info performer chips are editable in the draft. Each performer chip in the
 Artist and Album Artist sections can be removed, and both sections offer an
 "Add performer" field with a "Featured guest" option so a missing featured or
-supporting credit can be tagged without opening raw tags. Featured guests use
-the canonical raw `feat.` form; equal performers use the documented semicolon
-separator. The panel displays the credit's display text, never a raw semicolon.
+supporting credit can be tagged without opening raw tags. Each credit section
+stays on one compact row (label, chips, inline add field, Featured guest and
+Add button) rather than stacking separate chip, input and action rows.
+Featured guests use the canonical raw `feat.` form; equal performers use the
+documented semicolon separator. The panel displays the credit's display text, never a raw semicolon.
 Duplicate or semicolon-containing performer names are rejected with a visible
 message, and changes save with OK through the normal library metadata edit path.
 
