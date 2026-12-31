@@ -1182,7 +1182,7 @@ export component AppWindow inherits Window {
                                             width: root.compact-player ? 92px : 132px;
                                             text: root.now-quality;
                                             color: #f2f2f2;
-                                            font-size: 9px;
+                                            font-size: 10px;
                                             horizontal-alignment: TextHorizontalAlignment.right;
                                             vertical-alignment: center;
                                             overflow: elide;
@@ -1268,8 +1268,8 @@ export component AppWindow inherits Window {
                                 accessible-action-default => { root.cycle-repeat(); }
                                 PlayerModeIcon { x: 2px; kind: "repeat"; ink: root.repeat-mode != 0 ? Tokens.accent : Tokens.muted-ink; }
                                 if root.repeat-mode == 2: Text {
-                                    x: 6px; y: 3px; width: 8px; height: 10px; text: "1";
-                                    color: Tokens.accent; font-size: 8px; horizontal-alignment: center;
+                                    x: 5px; y: 2px; width: 10px; height: 12px; text: "1";
+                                    color: Tokens.accent; font-size: 10px; horizontal-alignment: center;
                                 }
                                 TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
                             }

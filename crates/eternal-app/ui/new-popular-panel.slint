@@ -33,7 +33,7 @@ export component NewPopularPanel inherits Rectangle {
         Text {
             text: "NEW & POPULAR";
             color: Tokens.caption-ink;
-            font-size: 9px;
+            font-size: 10px;
             font-weight: Tokens.font-weight-medium;
             letter-spacing: 0.6px;
         }
@@ -78,8 +78,8 @@ export component NewPopularPanel inherits Rectangle {
                     }
                     Text {
                         text: root.highlight-timer;
-                        color: Tokens.accent;
-                        font-size: 9px;
+                        color: Tokens.secondary-ink;
+                        font-size: 10px;
                         font-weight: Tokens.font-weight-medium;
                         overflow: elide;
                     }
@@ -100,7 +100,7 @@ export component NewPopularPanel inherits Rectangle {
             font-weight: Tokens.font-weight-medium;
         }
         for row[index] in root.popular-rows: Rectangle {
-            height: 24px;
+            height: 28px;
             border-radius: 4px;
             VerticalLayout {
                 padding-left: 4px;
@@ -116,7 +116,7 @@ export component NewPopularPanel inherits Rectangle {
                 Text {
                     text: row.detail;
                     color: Tokens.muted-ink;
-                    font-size: 9px;
+                    font-size: 10px;
                     overflow: elide;
                 }
             }
