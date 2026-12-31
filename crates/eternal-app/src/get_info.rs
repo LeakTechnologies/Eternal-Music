@@ -7,7 +7,7 @@ use crate::{
 };
 use eternal_core::artist_credits::{ArtistCredits, CreditRole};
 use eternal_core::{ExplicitEdit, Track, TrackId, TrackMetadataEdit};
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 
 pub struct InfoSession {
@@ -370,6 +370,74 @@ pub fn remove_performer_chip(chips: &mut Vec<String>, index: usize) -> bool {
     }
 }
 
+fn chip_strings(model: &ModelRc<SharedString>) -> Vec<String> {
+    (0..model.row_count())
+        .filter_map(|index| model.row_data(index))
+        .map(|value| value.to_string())
+        .collect()
+}
+
+fn chip_model(chips: Vec<String>) -> ModelRc<SharedString> {
+    Rc::new(VecModel::from(
+        chips
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
+    ))
+    .into()
+}
+
+/// Add a performer to the Artist credit chips and update the draft's raw
+/// Artist and display Artist fields together.
+pub fn add_artist_performer(info: &mut InfoData, name: &str, featured: bool) -> Result<(), String> {
+    let mut chips = chip_strings(&info.artist_chips);
+    add_performer_chip(&mut chips, name, featured)?;
+    let raw = chips_to_raw_artist(&chips);
+    info.display_artist = display_artist_for_raw(&raw).into();
+    info.artist = raw.into();
+    info.artist_chips = chip_model(chips);
+    Ok(())
+}
+
+/// Remove a performer from the Artist credit chips.
+pub fn remove_artist_performer(info: &mut InfoData, index: usize) -> bool {
+    let mut chips = chip_strings(&info.artist_chips);
+    if !remove_performer_chip(&mut chips, index) {
+        return false;
+    }
+    let raw = chips_to_raw_artist(&chips);
+    info.display_artist = display_artist_for_raw(&raw).into();
+    info.artist = raw.into();
+    info.artist_chips = chip_model(chips);
+    true
+}
+
+/// Add an Album Artist credit chip and update the draft's raw Album Artist.
+pub fn add_album_artist_performer(
+    info: &mut InfoData,
+    name: &str,
+    featured: bool,
+) -> Result<(), String> {
+    let mut chips = chip_strings(&info.album_artist_chips);
+    add_performer_chip(&mut chips, name, featured)?;
+    let raw = chips_to_raw_artist(&chips);
+    info.album_artist = raw.into();
+    info.album_artist_chips = chip_model(chips);
+    Ok(())
+}
+
+/// Remove an Album Artist credit chip.
+pub fn remove_album_artist_performer(info: &mut InfoData, index: usize) -> bool {
+    let mut chips = chip_strings(&info.album_artist_chips);
+    if !remove_performer_chip(&mut chips, index) {
+        return false;
+    }
+    let raw = chips_to_raw_artist(&chips);
+    info.album_artist = raw.into();
+    info.album_artist_chips = chip_model(chips);
+    true
+}
+
 fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoData {
     let text = |value: &Option<String>| value.clone().unwrap_or_default().into();
     let number = |value: Option<u32>| value.map(|n| n.to_string()).unwrap_or_default().into();
@@ -635,6 +703,36 @@ mod tests {
         assert_eq!(chips_to_raw_artist(&feature_only), "feat. Solo Guest");
         feature_only.push("Main".into());
         assert_eq!(chips_to_raw_artist(&feature_only), "Main;feat. Solo Guest");
+    }
+
+    #[test]
+    fn artist_and_album_artist_performer_editors_update_the_draft() {
+        let mut info = data(&Track {
+            name: Some("Track".into()),
+            artist: Some("Lead".into()),
+            album_artist: Some("Album Artist".into()),
+            ..Default::default()
+        });
+        add_artist_performer(&mut info, "Guest", true).unwrap();
+        assert_eq!(info.artist.as_str(), "Lead;feat. Guest");
+        assert_eq!(info.display_artist.as_str(), "Lead feat. Guest");
+        assert_eq!(info.artist_chips.row_count(), 2);
+        assert!(remove_artist_performer(&mut info, 1));
+        assert_eq!(info.artist.as_str(), "Lead");
+        assert_eq!(info.artist_chips.row_count(), 1);
+
+        add_album_artist_performer(&mut info, "Second", false).unwrap();
+        assert_eq!(info.album_artist.as_str(), "Album Artist;Second");
+        assert_eq!(info.album_artist_chips.row_count(), 2);
+        assert!(add_album_artist_performer(&mut info, "second", false).is_err());
+        assert!(add_album_artist_performer(&mut info, "Bad;Name", false).is_err());
+        assert!(remove_album_artist_performer(&mut info, 1));
+        assert_eq!(info.album_artist.as_str(), "Album Artist");
+        assert_eq!(info.album_artist_chips.row_count(), 1);
+        assert_eq!(
+            metadata_edit(&info).unwrap().album_artist.as_deref(),
+            Some("Album Artist")
+        );
     }
 
     #[test]

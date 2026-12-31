@@ -449,16 +449,17 @@ Regression guard: `tests::player_bar_lava_follows_playing_track_not_view_palette
 
 ## OD-045 - Editable Get Info performer chips
 
-Get Info performer chips are editable in the draft. Each performer chip can be
-removed, and the Artist section offers an "Add performer" field with a
-"Featured guest" option so a missing featured or supporting artist can be
-tagged without opening raw tags. Featured guests use the canonical raw Artist
-`feat.` form; equal performers use the documented semicolon separator. The
-panel displays the credit's display text, never a raw semicolon. Duplicate or
-semicolon-containing performer names are rejected with a visible message, and
-changes save with OK through the normal library metadata edit path.
+Get Info performer chips are editable in the draft. Each performer chip in the
+Artist and Album Artist sections can be removed, and both sections offer an
+"Add performer" field with a "Featured guest" option so a missing featured or
+supporting credit can be tagged without opening raw tags. Featured guests use
+the canonical raw `feat.` form; equal performers use the documented semicolon
+separator. The panel displays the credit's display text, never a raw semicolon.
+Duplicate or semicolon-containing performer names are rejected with a visible
+message, and changes save with OK through the normal library metadata edit path.
 
-Regression guard: `get_info::tests::performer_chips_can_add_featured_and_remove_entries`.
+Regression guard: `get_info::tests::performer_chips_can_add_featured_and_remove_entries`
+and `get_info::tests::artist_and_album_artist_performer_editors_update_the_draft`.
 ## OD-046 - Separate platform version tracks and build codes
 
 Android phone and Android TV share the single APK version track (current

@@ -756,6 +756,8 @@ export component AppWindow inherits Window {
     callback info-accepted();
     callback info-performer-added(string, bool);
     callback info-performer-removed(int);
+    callback info-album-artist-added(string, bool);
+    callback info-album-artist-removed(int);
     in-out property <bool> artwork-confirm-open: false;
     in property <int> artwork-confirm-count;
     callback artwork-save-decision(bool);
@@ -2402,6 +2404,8 @@ export component AppWindow inherits Window {
             accepted => { root.info-accepted(); }
             performer-added(name, featured) => { root.info-performer-added(name, featured); }
             performer-removed(index) => { root.info-performer-removed(index); }
+            album-artist-added(name, featured) => { root.info-album-artist-added(name, featured); }
+            album-artist-removed(index) => { root.info-album-artist-removed(index); }
             artwork-add => { root.artwork-add(); }
             artwork-replace => { root.artwork-replace(); }
             artwork-remove => { root.artwork-remove(); }
