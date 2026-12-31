@@ -37,6 +37,26 @@ class ConnectionRoutesTest {
   }
 
   @Test
+  fun pairingRouteSkipsTailscaleWithoutVpnAndFallsBackToTheBeaconLanHost() {
+    val routes = listOf(
+      "https://100.85.219.71:47831",
+      "https://192.168.2.16:47831",
+    )
+    assertEquals(
+      "https://192.168.2.16:47831",
+      preferredSecureRoute("192.168.2.16", 47831, routes, hasVpnTransport = false),
+    )
+    assertEquals(
+      "https://100.85.219.71:47831",
+      preferredSecureRoute("192.168.2.16", 47831, routes, hasVpnTransport = true),
+    )
+    assertEquals(
+      "https://192.168.2.16:47831",
+      preferredSecureRoute("192.168.2.16", 47831, emptyList(), hasVpnTransport = false),
+    )
+  }
+
+  @Test
   fun routeKindsDistinguishLanTailnetAndManual() {
     assertEquals(HostRouteKind.Lan, routeKind("http://10.0.0.16:47831"))
     assertEquals(HostRouteKind.Lan, routeKind("http://10.0.0.5:47831"))

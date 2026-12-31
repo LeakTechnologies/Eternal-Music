@@ -26,6 +26,13 @@ class MobileUiGuardTest {
     assertTrue(browse.contains("heightIn(min = 48.dp)"))
     assertTrue(browse.contains("IconButton(onClick = { onQuery(\"\") }, modifier = Modifier.size(48.dp))"))
     assertFalse(browse.contains("height(40.dp)"))
+
+    assertTrue(main.contains("heightIn(min = 60.dp)"))
+    assertFalse(
+      "Bottom-bar destinations must not fill unbounded height",
+      Regex("\\.weight\\(1f\\)\\s*\\.fillMaxHeight\\(\\)\\s*\\.selectable\\(")
+        .containsMatchIn(main),
+    )
   }
 
   @Test fun contextActionsAndEditingControlsUseAMinimumTouchHeight() {

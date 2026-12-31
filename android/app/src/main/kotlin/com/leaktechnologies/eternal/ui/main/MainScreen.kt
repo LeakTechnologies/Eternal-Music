@@ -262,7 +262,8 @@ import com.leaktechnologies.eternal.data.TrackCredit
 import com.leaktechnologies.eternal.data.TrackCreditsReply
 import com.leaktechnologies.eternal.data.activePerformerIds
 import com.leaktechnologies.eternal.data.expandPerformerIds
-import com.leaktechnologies.eternal.data.isSecureRoute
+import com.leaktechnologies.eternal.data.preferredSecureRoute
+import com.leaktechnologies.eternal.data.vpnTransportActive
 import com.leaktechnologies.eternal.ui.theme.PerformerColor
 import com.leaktechnologies.eternal.data.routeKind
 import com.leaktechnologies.eternal.data.routeKindLabel
@@ -311,12 +312,12 @@ private fun EternalBottomBar(destinations: List<EternalBottomDestination>) {
   Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
       HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-      Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
+      Row(Modifier.fillMaxWidth()) {
         destinations.forEach { destination ->
           Column(
             Modifier
               .weight(1f)
-              .fillMaxHeight()
+              .heightIn(min = 60.dp)
               .selectable(
                 selected = destination.selected,
                 role = Role.Tab,
@@ -1542,6 +1543,7 @@ private fun EntryScreen(
   onCancel: (() -> Unit)?,
   modifier: Modifier = Modifier,
 ) {
+  val context = LocalContext.current
   val discovery = remember { Discovery() }
   val nearby by discovery.hosts.collectAsStateWithLifecycle()
   val reachability = remember { mutableStateMapOf<String, Boolean?>() }
@@ -1644,10 +1646,14 @@ private fun EntryScreen(
       }
       LaunchedEffect(nearby) {
         if (host.isBlank()) {
-          nearby.firstOrNull()
-            ?.routes
-            ?.firstOrNull(::isSecureRoute)
-            ?.let(onHostChange)
+          nearby.firstOrNull()?.let { found ->
+            preferredSecureRoute(
+              found.host,
+              found.port,
+              found.routes,
+              vpnTransportActive(context),
+            )?.let(onHostChange)
+          }
         }
       }
       if (nearby.isEmpty()) {
@@ -1665,11 +1671,15 @@ private fun EntryScreen(
             detail = found.library.ifBlank { "${found.host}:${found.port}" },
             status = reachability[key],
             onClick = {
-              // The beacon advertises every route for the same host. Pair over
-              // the secure one when present, instead of sending the pairing
-              // code to the LAN address just because that is where it was seen.
-              val secure = found.routes.firstOrNull(::isSecureRoute)
-                ?: "https://${found.host}:${found.port}"
+              // The beacon advertises every route for the same host. Pick a
+              // secure route that this phone can actually reach; a Tailscale
+              // address is not routable without an active VPN transport.
+              val secure = preferredSecureRoute(
+                found.host,
+                found.port,
+                found.routes,
+                vpnTransportActive(context),
+              ) ?: "https://${found.host}:${found.port}"
               onHostChange(secure)
               picked = true
             },

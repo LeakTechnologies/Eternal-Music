@@ -1,5 +1,8 @@
 package com.leaktechnologies.eternal.data
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import java.net.URI
 import kotlinx.coroutines.CancellationException
 
@@ -43,6 +46,34 @@ internal fun isSecureRoute(url: String): Boolean {
 internal fun isTrustedRoute(url: String, tlsPin: String?): Boolean {
   if (isLoopbackHost(url)) return true
   return isSecureRoute(url) && !SyncTls.normalizePin(tlsPin).isNullOrBlank()
+}
+
+/** Tailscale addresses are only routable while a VPN transport is present. */
+internal fun vpnTransportActive(context: Context): Boolean {
+  val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
+  return connectivity.allNetworks.any { network ->
+    connectivity.getNetworkCapabilities(network)
+      ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+  }
+}
+
+/**
+ * Pick a route advertised by the LAN beacon for the pairing screen. Without
+ * an active VPN transport a Tailscale number cannot be routed, so the LAN
+ * route or beacon source address wins even if the beacon lists Tailscale first.
+ */
+internal fun preferredSecureRoute(
+  host: String,
+  port: Int,
+  routes: List<String>,
+  hasVpnTransport: Boolean,
+): String? {
+  val fallback = "https://${host.trim()}:$port"
+  return (routes + fallback)
+    .map { it.trim() }
+    .filter { it.isNotEmpty() && isSecureRoute(it) }
+    .filter { hasVpnTransport || routeKind(it) != HostRouteKind.Tailnet }
+    .firstOrNull()
 }
 
 private fun isLoopbackHost(url: String): Boolean {
