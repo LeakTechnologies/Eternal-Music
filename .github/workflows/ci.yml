@@ -140,6 +140,43 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test -p eternal-windows
 
+  linux-fedora:
+    name: linux build (Fedora)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: fedora:44
+    steps:
+      - name: Install git for checkout
+        run: dnf install -y --setopt=install_weak_deps=False git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Fedora desktop build dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            gcc gcc-c++ glibc-devel kernel-headers make binutils \
+            pkgconf-pkg-config clang clang-devel \
+            alsa-lib-devel ffmpeg-free-devel \
+            wayland-devel libxkbcommon-devel libxkbcommon-x11-devel \
+            libX11-devel libxcb-devel mesa-libGL-devel mesa-libEGL-devel \
+            fontconfig-devel libXrandr-devel libXi-devel libXcursor-devel libXinerama-devel \
+            curl ca-certificates tar gzip
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Test the native Linux workspace
+        run: cargo test --workspace --features eternal-app/native-ffmpeg --locked
+      - name: Build the native Linux application
+        run: |
+          cargo build -p eternal-app --bin eternal-app --release --features native-ffmpeg --locked
+          mkdir -p dist
+          cp target/release/eternal-app dist/eternal-app-linux-x86_64
+          strip dist/eternal-app-linux-x86_64
+          (cd dist && sha256sum eternal-app-linux-x86_64 > eternal-app-linux-x86_64.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eternal-linux-x86_64
+          path: dist/*
+          if-no-files-found: error
+
   native:
     name: decoder and playback
     if: vars.ETERNAL_CI_NATIVE == 'true'
