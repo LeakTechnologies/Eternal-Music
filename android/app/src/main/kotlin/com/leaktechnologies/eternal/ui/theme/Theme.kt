@@ -343,7 +343,7 @@ internal fun themePreviewColors(theme: ThemeChoice): List<Color> {
 
 @Composable
 fun EternalTheme(
-  fontChoice: FontChoice = FontChoice.Roboto,
+  fontChoice: FontChoice = FontChoice.Default,
   theme: ThemeChoice = ThemeChoice.EternalDark,
   content: @Composable () -> Unit,
 ) {

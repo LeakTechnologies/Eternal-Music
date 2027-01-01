@@ -601,6 +601,16 @@ mod ui_guard_tests {
     }
 
     #[test]
+    fn instrument_sans_is_the_default_interface_family() {
+        let theme = ui_source("theme.slint");
+        assert!(theme.contains("out property <string> font-family: \"Instrument Sans\";"));
+        assert!(theme.contains("out property <string> display-family: \"Instrument Sans\";"));
+        let about = ui_source("about.slint");
+        assert!(about.contains("in property <string> interface-font: \"Instrument Sans\";"));
+        assert!(about.contains("../assets/fonts/InstrumentSans-Regular.ttf"));
+    }
+
+    #[test]
     fn desktop_connect_status_follows_text_scale() {
         let app = ui_source("app-window.slint");
         assert!(app.contains("width: 112px + 44px * (Math.max(1.0, Tokens.text-scale) - 1.0);"));

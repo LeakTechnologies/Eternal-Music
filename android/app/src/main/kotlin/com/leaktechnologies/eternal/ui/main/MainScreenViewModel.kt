@@ -1178,18 +1178,20 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         reportDeviceState(latest)
       }
       publishRecent()
-      if (total <= 1 && batchLabel.isBlank() && queuedCollection == null && pendingDownloads.isEmpty()) {
+      val solo = total <= 1 && batchLabel.isBlank() && queuedCollection == null && pendingDownloads.isEmpty()
+      if (solo) {
         _downloadStatus.value = null
+        showNotice("Downloaded ${track.title}.", transient = true)
       }
-      showNotice("Downloaded ${track.title}.", transient = true)
       Log.i("EternalDownload", "downloaded ${track.id} ${local.localUri}")
       true
     } catch (error: CancellationException) {
       temporary.delete()
-      if (total <= 1 && batchLabel.isBlank() && queuedCollection == null && pendingDownloads.isEmpty()) {
+      val solo = total <= 1 && batchLabel.isBlank() && queuedCollection == null && pendingDownloads.isEmpty()
+      if (solo) {
         _downloadStatus.value = null
+        showNotice("Download cancelled: ${track.title}.", transient = true)
       }
-      showNotice("Download cancelled: ${track.title}.", transient = true)
       throw error
     } catch (error: Exception) {
       temporary.delete()

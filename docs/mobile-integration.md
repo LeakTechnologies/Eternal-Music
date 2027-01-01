@@ -311,6 +311,12 @@ surface overlay that keeps every field tone at >= 4.5:1 against the player ink. 
 48 dp targets and let text-bearing search/button surfaces grow with the system
 font scale instead of pinning legacy 40 dp heights.
 
+New installs and absent saved choices default to **Instrument Sans** on desktop
+and Android; Roboto and the other embedded families remain selectable. Download
+progress and status messages use one floating, rounded card over the content
+instead of stacked full-width strips, and per-track completion notices are
+suppressed while a batch progress card is active.
+
 Settings > Library > Album titles controls whether the full player appends the
 release year to the album name. The default is on, matching the existing
 labels; the underlying year metadata is unchanged.

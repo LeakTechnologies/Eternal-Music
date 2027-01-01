@@ -91,7 +91,7 @@ class TvLavaLabActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     setContent {
-      EternalTheme(fontChoice = FontChoice.Roboto, theme = ThemeChoice.EternalDark) {
+      EternalTheme(fontChoice = FontChoice.Default, theme = ThemeChoice.EternalDark) {
         TvLavaLabScreen(this)
       }
     }

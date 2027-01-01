@@ -370,7 +370,7 @@ private fun EternalBottomBar(destinations: List<EternalBottomDestination>) {
 fun MainScreen(
   initialHost: String = "",
   initialCode: String = "",
-  fontChoice: FontChoice = FontChoice.Roboto,
+  fontChoice: FontChoice = FontChoice.Default,
   themeChoice: ThemeChoice = ThemeChoice.EternalDark,
   openPlayerRequest: Int = 0,
   onFontChoiceChange: (FontChoice) -> Unit = {},
@@ -1755,88 +1755,188 @@ private fun EntryScreen(
 }
 
 @Composable
-private fun DownloadStatusBar(status: DownloadStatus, onCancel: () -> Unit) {
+private fun DownloadStatusCard(
+  status: DownloadStatus,
+  onCancel: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val batch = status.batchLabel.isNotBlank() || status.total > 1
   val current = status.percent?.coerceIn(0, 100) ?: 0
   val overall = if (batch) {
-    ((status.completed + current / 100f) / status.total).coerceIn(0f, 1f)
+    ((status.completed + current / 100f) / status.total.coerceAtLeast(1)).coerceIn(0f, 1f)
   } else {
-    status.percent?.div(100f)
+    status.percent?.div(100f)?.coerceIn(0f, 1f)
   }
-  val heading = if (batch) {
-    "Downloading ${status.batchLabel} · ${status.completed + 1}/${status.total}"
+  val trackTitle = status.label.substringAfter(": ", "").ifBlank {
+    status.label.removePrefix("Downloading ").trim()
+  }
+  val title = if (batch) {
+    "Downloading ${status.batchLabel.ifBlank { "music" }}"
+  } else if (trackTitle.isNotBlank()) {
+    "Downloading $trackTitle"
   } else {
-    status.label
+    "Downloading"
   }
+  val detail = if (batch) {
+    val index = (status.completed + 1).coerceAtMost(status.total.coerceAtLeast(1))
+    if (trackTitle.isNotBlank() && trackTitle != status.batchLabel) {
+      "$index of ${status.total} \u00b7 $trackTitle"
+    } else {
+      "$index of ${status.total}"
+    }
+  } else {
+    "Saving for offline listening"
+  }
+  val primary = MaterialTheme.colorScheme.primary
   Surface(
-    color = MaterialTheme.colorScheme.primaryContainer,
-    modifier = Modifier.fillMaxWidth(),
+    modifier = modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(18.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    tonalElevation = 2.dp,
+    shadowElevation = 6.dp,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
   ) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(
-          modifier = Modifier.size(16.dp),
-          strokeWidth = 2.dp,
-          color = MaterialTheme.colorScheme.primary,
-        )
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+        Box(
+          Modifier.size(40.dp).background(primary.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            Icons.Filled.Download,
+            contentDescription = null,
+            tint = primary,
+            modifier = Modifier.size(20.dp),
+          )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
           Text(
-            heading,
+            title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Text(
+            detail,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          if (batch) {
-            Text(
-              status.label,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-            )
-          }
         }
         status.percent?.let {
           Text(
-            "$it%",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            "${it.coerceIn(0, 100)}%",
+            style = MaterialTheme.typography.labelLarge,
+            color = primary,
+            modifier = Modifier.padding(horizontal = 8.dp),
           )
         }
         if (batch) {
-          TextButton(onClick = onCancel) {
-            Text("Cancel", style = MaterialTheme.typography.labelSmall)
+          IconButton(onClick = onCancel, modifier = Modifier.size(48.dp)) {
+            Icon(
+              Icons.Filled.Close,
+              contentDescription = "Cancel download",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(20.dp),
+            )
           }
+        } else {
+          Spacer(Modifier.width(8.dp))
         }
       }
-      overall?.let { progress ->
-        LinearProgressIndicator(
-          progress = { progress },
-          modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp),
-          color = MaterialTheme.colorScheme.primary,
-          trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-        )
+      Row(Modifier.fillMaxWidth().padding(start = 52.dp, end = 14.dp, top = 8.dp)) {
+        val trackColor = primary.copy(alpha = 0.16f)
+        val barModifier = Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
+        if (overall != null) {
+          LinearProgressIndicator(
+            progress = { overall },
+            modifier = barModifier,
+            color = primary,
+            trackColor = trackColor,
+          )
+        } else {
+          LinearProgressIndicator(
+            modifier = barModifier,
+            color = primary,
+            trackColor = trackColor,
+          )
+        }
       }
     }
   }
 }
 
+private enum class StatusTone { Info, Success, Error }
+
+private sealed interface TopStatus {
+  data class Download(val status: DownloadStatus) : TopStatus
+  data class Message(val text: String, val tone: StatusTone) : TopStatus
+}
+
+private fun statusToneFor(text: String): StatusTone = when {
+  text.startsWith("Downloaded ") ||
+    text.contains("download finished", ignoreCase = true) ||
+    text.startsWith("Added ") ||
+    text.startsWith("Created ") -> StatusTone.Success
+  text.contains("failed", ignoreCase = true) ||
+    text.contains("could not", ignoreCase = true) ||
+    text.contains("no longer valid", ignoreCase = true) -> StatusTone.Error
+  else -> StatusTone.Info
+}
+
 @Composable
-private fun Notice(text: String, error: Boolean) {
-  val color = if (error) MaterialTheme.colorScheme.error else CheckingAmber
-  Surface(
-    shape = RoundedCornerShape(12.dp),
-    color = color.copy(alpha = 0.12f),
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    Text(
-      text,
-      color = color,
-      style = MaterialTheme.typography.bodySmall,
-      modifier = Modifier.padding(12.dp),
-    )
+private fun StatusMessageCard(
+  text: String,
+  tone: StatusTone,
+  modifier: Modifier = Modifier,
+) {
+  val accent = if (tone == StatusTone.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+  val icon = when (tone) {
+    StatusTone.Error -> Icons.Filled.Warning
+    StatusTone.Success -> Icons.Filled.Check
+    StatusTone.Info -> Icons.Filled.Info
   }
+  Surface(
+    modifier = modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(18.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    tonalElevation = 2.dp,
+    shadowElevation = 6.dp,
+    border = BorderStroke(1.dp, accent.copy(alpha = 0.28f)),
+  ) {
+    Row(
+      Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+        Modifier.size(32.dp).background(accent.copy(alpha = 0.14f), CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+      }
+      Spacer(Modifier.width(12.dp))
+      Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.weight(1f),
+      )
+    }
+  }
+}
+
+@Composable
+private fun Notice(text: String, error: Boolean, modifier: Modifier = Modifier) {
+  StatusMessageCard(
+    text = text,
+    tone = if (error) StatusTone.Error else StatusTone.Info,
+    modifier = modifier,
+  )
 }
 
 /**
@@ -2476,17 +2576,21 @@ internal fun LibraryScreen(
     dismissBrowseInput()
     onBackToHome()
   }
+  val topStatus: TopStatus? = playback.error?.let { TopStatus.Message(it, StatusTone.Error) }
+    ?: downloadStatus?.let { TopStatus.Download(it) }
+    ?: if (controller == null) {
+      TopStatus.Message("Starting the player service\u2026", StatusTone.Info)
+    } else {
+      null
+    }
+    ?: waitingToPlay?.let { TopStatus.Message("Waiting to start ${it.first.title}.", StatusTone.Info) }
+    ?: offlineNotice.takeIf { it.isNotBlank() }?.let { TopStatus.Message(it, statusToneFor(it)) }
+    ?: playlistNotice.takeIf { it.isNotBlank() }?.let { TopStatus.Message(it, statusToneFor(it)) }
   Box(modifier) {
     // Keep the theme field behind the library so it can pause while the full
     // player covers it; otherwise three lava fields compete during a transition.
     EternalThemeLavaBackground(active = backgroundActive)
     Column(Modifier.fillMaxSize()) {
-      downloadStatus?.let { DownloadStatusBar(it, onCancel = onCancelDownloads) }
-      if (offlineNotice.isNotBlank()) Notice(offlineNotice, error = false)
-      if (playlistNotice.isNotBlank()) Notice(playlistNotice, error = false)
-      if (controller == null) Notice("Starting the player service…", error = false)
-      waitingToPlay?.let { Notice("Waiting to start ${it.first.title}.", error = false) }
-      playback.error?.let { Notice(it, error = true) }
       if (mode != RootMode.Home && mode != RootMode.Search && destinations.isEmpty()) {
         LazyRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), state = categoryScroll, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           items(categories) { category ->
@@ -2687,6 +2791,16 @@ internal fun LibraryScreen(
           lavaActive = backgroundActive,
           artworkRevision = state.catalog.artworkRevision,
         )
+      }
+    }
+    topStatus?.let { status ->
+      val bannerModifier = Modifier
+        .align(Alignment.TopCenter)
+        .padding(horizontal = 12.dp, vertical = 8.dp)
+        .testTag("top-status-banner")
+      when (status) {
+        is TopStatus.Download -> DownloadStatusCard(status.status, onCancelDownloads, bannerModifier)
+        is TopStatus.Message -> StatusMessageCard(status.text, status.tone, bannerModifier)
       }
     }
   }

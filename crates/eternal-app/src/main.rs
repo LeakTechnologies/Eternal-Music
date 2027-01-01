@@ -702,6 +702,9 @@ const FONT_CHOICES: [(&str, &str); 14] = [
     ("segoe", "Segoe UI"),
 ];
 
+/// The fresh-install interface family. Existing users keep any stored choice.
+const DEFAULT_FONT: &str = "instrument-sans";
+
 /// The platform's own accent colour.
 ///
 /// This is the same colour the windowing backend puts into the Slint context
@@ -3111,11 +3114,12 @@ fn apply_font(window: &AppWindow, choice: &str) {
     let index = FONT_CHOICES
         .iter()
         .position(|(id, _)| *id == choice)
+        .or_else(|| FONT_CHOICES.iter().position(|(id, _)| *id == DEFAULT_FONT))
         .unwrap_or(0);
     let family = FONT_CHOICES
         .get(index)
         .map(|(_, family)| *family)
-        .unwrap_or("Roboto");
+        .unwrap_or("Instrument Sans");
     window.set_interface_font(family.into());
     window.set_display_font(family.into());
     window.set_font_selected(index as i32);
@@ -6652,7 +6656,7 @@ fn main() -> anyhow::Result<()> {
         window.set_discord_presence(state.discord_presence.unwrap_or(false));
         window.set_album_lava_choice(state.album_lava_choice().into());
         window.set_winter_frost_choice("off".into());
-        let font = state.font_choice().unwrap_or("roboto").to_owned();
+        let font = state.font_choice().unwrap_or(DEFAULT_FONT).to_owned();
         apply_font(&window, &font);
         window.set_font_choice(font.into());
     }
@@ -11573,7 +11577,11 @@ fn main() -> anyhow::Result<()> {
                         let font = choice.trim_start_matches("font-").to_owned();
                         apply_font(&w, &font);
                         w.set_font_choice(font.clone().into());
-                        state.font = if font == "roboto" { None } else { Some(font) };
+                        state.font = if font == DEFAULT_FONT {
+                            None
+                        } else {
+                            Some(font)
+                        };
                     }
                     _ => {}
                 }

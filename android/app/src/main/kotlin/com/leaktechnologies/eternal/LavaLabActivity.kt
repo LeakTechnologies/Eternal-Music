@@ -88,7 +88,7 @@ class LavaLabActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setContent {
-      EternalTheme(fontChoice = FontChoice.Roboto, theme = ThemeChoice.EternalDark) {
+      EternalTheme(fontChoice = FontChoice.Default, theme = ThemeChoice.EternalDark) {
         LavaLabScreen(onClose = { finish() })
       }
     }

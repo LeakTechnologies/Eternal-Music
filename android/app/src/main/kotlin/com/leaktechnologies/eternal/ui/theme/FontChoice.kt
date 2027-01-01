@@ -133,7 +133,9 @@ enum class FontChoice(val id: String, val label: String, val family: FontFamily)
   ;
 
   companion object {
-    fun from(id: String?): FontChoice = entries.firstOrNull { it.id == id } ?: Roboto
+    /** Fresh installs and absent saved choices use Instrument Sans. */
+    val Default: FontChoice = InstrumentSans
+    fun from(id: String?): FontChoice = entries.firstOrNull { it.id == id } ?: Default
   }
 }
 

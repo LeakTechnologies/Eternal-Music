@@ -45,6 +45,14 @@ class MobileUiGuardTest {
     assertTrue(details.contains("heightIn(min = 48.dp)"))
   }
 
+  @Test fun topStatusUsesFloatingCardsInsteadOfInlineBanners() {
+    val main = mainSource("MainScreen.kt")
+    assertTrue(main.contains("private fun DownloadStatusCard("))
+    assertTrue(main.contains("private fun StatusMessageCard("))
+    assertTrue(main.replace("\r\n", "\n").contains("Modifier\n        .align(Alignment.TopCenter)"))
+    assertFalse(main.contains("private fun DownloadStatusBar("))
+  }
+
   @Test fun searchFieldsGrowInsteadOfClippingAtLargeFontScale() {
     val browse = mainSource("LibraryBrowse.kt")
     assertTrue(browse.contains("modifier = modifier.fillMaxWidth().heightIn(min = height)"))

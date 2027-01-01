@@ -11,7 +11,7 @@ import com.leaktechnologies.eternal.ui.theme.ThemeChoice
 fun MainNavigation(
   initialHost: String = "",
   initialCode: String = "",
-  fontChoice: FontChoice = FontChoice.Roboto,
+  fontChoice: FontChoice = FontChoice.Default,
   themeChoice: ThemeChoice = ThemeChoice.EternalDark,
   openPlayerRequest: Int = 0,
   onFontChoiceChange: (FontChoice) -> Unit = {},

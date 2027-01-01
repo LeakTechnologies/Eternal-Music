@@ -6,7 +6,7 @@ The selectable families are also packaged for Android phone and Android TV.
 
 | Family | Files | Role | Licence |
 |---|---|---|---|
-| Roboto | `Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf` | Interface text (default font family) | SIL Open Font License 1.1 — see `OFL-Roboto.txt` |
+| Roboto | `Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf` | Interface alternative | SIL Open Font License 1.1 — see `OFL-Roboto.txt` |
 | Creato Display | `CreatoDisplay-Regular.otf`, `CreatoDisplay-Medium.otf`, `CreatoDisplay-Bold.otf` | Display text: the view title, the now-playing title, the source-list heading | SIL Open Font License 1.1 — see `OFL-CreatoDisplay.txt` |
 | Poppins | `Poppins-Regular.ttf`, `Poppins-Medium.ttf`, `Poppins-Bold.ttf` | Interface alternative | SIL Open Font License 1.1 — see `OFL-Poppins.txt` |
 | Michroma | `Michroma-Regular.ttf` | Idle player wordmark only; deliberately not offered as an interface face | SIL Open Font License 1.1 — see `OFL-Michroma.txt` |
@@ -71,7 +71,7 @@ font files.
 
 | Family | Files | Licence |
 |---|---|---|
-| Instrument Sans (primary candidate) | `InstrumentSans-{Regular,Medium,Bold}.ttf` | `OFL-InstrumentSans.txt` |
+| Instrument Sans (default interface family) | `InstrumentSans-{Regular,Medium,Bold}.ttf` | `OFL-InstrumentSans.txt` |
 | Plus Jakarta Sans (primary candidate) | `PlusJakartaSans-{Regular,Medium,Bold}.ttf` | `OFL-PlusJakartaSans.txt` |
 | Manrope (primary candidate) | `Manrope-{Regular,Medium,Bold}.ttf` | `OFL-Manrope.txt` |
 | IBM Plex Sans | `IBMPlexSans-{Regular,Medium,Bold}.ttf` | `OFL-IBMPlexSans.txt` |

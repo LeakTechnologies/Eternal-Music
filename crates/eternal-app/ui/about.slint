@@ -2,6 +2,9 @@ import { Palette } from "std-widgets.slint";
 import { Tokens } from "theme.slint";
 import "../assets/fonts/Roboto-Regular.ttf";
 import "../assets/fonts/Roboto-Bold.ttf";
+import "../assets/fonts/InstrumentSans-Regular.ttf";
+import "../assets/fonts/InstrumentSans-Medium.ttf";
+import "../assets/fonts/InstrumentSans-Bold.ttf";
 import "../assets/fonts/Michroma-Regular.ttf";
 
 // The transparent chevron, drawn from the same three-tone source as the phone
@@ -54,7 +57,7 @@ export component AboutWindow inherits Window {
     in property <string> build-label;
     in property <string> theme-choice: "millennium";
     in property <[color]> theme-colors: [];
-    in property <string> interface-font: "Roboto";
+    in property <string> interface-font: "Instrument Sans";
     in property <float> text-scale: 1.0;
     in property <bool> dark: false;
     default-font-family: root.interface-font;
