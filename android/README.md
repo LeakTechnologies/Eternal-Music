@@ -1,6 +1,6 @@
 # Eternal for Android
 
-Status: **working development preview**, Android `0.1.303` (304). The client
+Status: **working development preview**, Android `0.1.304` (305). The client
 pairs with a desktop host, restores its connection, browses Home and library
 categories, opens albums/artists and streams through a shared MediaSession
 playback service.
