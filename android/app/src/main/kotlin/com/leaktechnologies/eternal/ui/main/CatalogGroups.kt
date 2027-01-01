@@ -52,9 +52,9 @@ private val combiningMarks = Regex("\\p{M}+")
 
 /** Search key: `Rose` and `Rosé` resolve to the same term without changing display text. */
 internal fun catalogSearchKey(value: String): String =
-  Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
-    .replace(combiningMarks, "")
-    .lowercase(Locale.ROOT)
+  arabicSearchFold(
+    Normalizer.normalize(value.trim(), Normalizer.Form.NFKC)
+  )
     // A stylized S such as `$ana` sorts and searches with `sana`, while the
     // displayed spelling remains untouched.
     .replace('$', 's')

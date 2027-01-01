@@ -189,6 +189,7 @@ pub fn apply(
                 disc_number: track.disc_number,
                 compilation: edit.compilation,
                 explicit: ExplicitEdit::Unchanged,
+                alternate_titles: None,
             },
         ));
     }

@@ -1414,7 +1414,8 @@ private fun ArtistAbout(
       if (fetched.isNotEmpty()) remoteRelations = fetched
     }
     val memberOf = remember(artist, remoteRelations) {
-      val remote = remoteRelations.filter { it.relationKind == "member_of" }.map { ArtistRelations.RelationLink(it.relatedName, it.relatedName) }
+      val remote = remoteRelations.filter { it.relationKind == "member_of" }
+        .map { ArtistRelations.RelationLink(ArtistRelations.canonicalName(it.relatedName), ArtistRelations.canonicalName(it.relatedName)) }
       (remote + ArtistRelations.memberOfLinks(artist)).distinctBy { it.artistName.lowercase() }
     }
     val subgroupOf = remember(artist, remoteRelations) {
@@ -1426,30 +1427,15 @@ private fun ArtistAbout(
       (remote + ArtistRelations.subgroups(artist)).distinctBy { it.artistName.lowercase() }
     }
     val members = remember(artist, remoteRelations) {
-      val remote = remoteRelations.filter { it.relationKind == "has_member" }.map { ArtistRelations.RelationLink(it.relatedName, it.relatedName) }
+      val remote = remoteRelations.filter { it.relationKind == "has_member" }
+        .map { ArtistRelations.RelationLink(ArtistRelations.canonicalName(it.relatedName), ArtistRelations.canonicalName(it.relatedName)) }
       (remote + ArtistRelations.memberLinks(artist)).distinctBy { it.artistName.lowercase() }
     }
     val activeYears = remember(artist) { ArtistRelations.activeYears(artist) }
-    val musicBrainzUrl = remember(artist) { ArtistRelations.musicBrainzUrl(artist) }
-    val profileUrl = remember(artist) { ArtistRelations.profileUrl(artist) }
     if (activeYears != null) {
       Text("Active years", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp))
       Text(activeYears, color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
-    }
-    if (musicBrainzUrl != null) {
-      val uriHandler = LocalUriHandler.current
-      Text("MusicBrainz", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp))
-      Text("Open profile", color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(top = 6.dp).clickable { uriHandler.openUri(musicBrainzUrl) })
-    }
-    if (profileUrl != null) {
-      val uriHandler = LocalUriHandler.current
-      Text("Profile", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp))
-      Text(profileUrl.removePrefix("https://").removePrefix("http://"), color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(top = 6.dp).clickable { uriHandler.openUri(profileUrl) })
     }
     if (memberOf.isNotEmpty()) {
       Text("Member of", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp))
@@ -1512,7 +1498,7 @@ private fun ArtistAbout(
       Text("Most played", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp))
       topSongs.forEach { track ->
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text(track.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(trackDisplayTitle(track, LocalAlternateTitleMode.current), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
           if (isExplicit(track)) {
             ExplicitBadge(modifier = Modifier.padding(start = 6.dp), size = 13.dp)
           }
@@ -1531,7 +1517,7 @@ private fun ArtistAbout(
       Text("Collaborations", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp))
       collaborations.take(20).forEach { track ->
         Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-          Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(trackDisplayTitle(track, LocalAlternateTitleMode.current), maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(displayArtist(track) + if (track.album.isNotBlank()) " · ${track.album}" else "",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1542,7 +1528,7 @@ private fun ArtistAbout(
       Text("Featured on", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 20.dp))
       featuredOn.take(20).forEach { track ->
         Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-          Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(trackDisplayTitle(track, LocalAlternateTitleMode.current), maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(displayArtist(track) + if (track.album.isNotBlank()) " · ${track.album}" else "",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1667,7 +1653,7 @@ private fun CollectionSong(
           verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
           Text(
-            track.title,
+            trackDisplayTitle(track, LocalAlternateTitleMode.current),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,

@@ -7505,6 +7505,7 @@ fn main() -> anyhow::Result<()> {
                         disc_number: candidate.disc_number.or(track.disc_number),
                         compilation: track.media.compilation,
                         explicit: eternal_core::model::ExplicitEdit::Unchanged,
+                        alternate_titles: None,
                     };
                     let mut changed = match current.library.set_track_metadata(track_id, &edit) {
                         Ok(updated) => updated,
@@ -7571,6 +7572,7 @@ fn main() -> anyhow::Result<()> {
                                     disc_number: p.proposed_disc_number.or_else(|| current.library.track(p.track_id).and_then(|t| t.disc_number)),
                                     compilation: current.library.track(p.track_id).and_then(|t| t.media.compilation),
                                     explicit: eternal_core::model::ExplicitEdit::Unchanged,
+                                    alternate_titles: None,
                                 };
                                 let updated = matches!(
                                     current.library.set_track_metadata(p.track_id, &edit),

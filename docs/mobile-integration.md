@@ -317,6 +317,22 @@ progress and status messages use one floating, rounded card over the content
 instead of stacked full-width strips, and per-track completion notices are
 suppressed while a batch progress card is active.
 
+Alternate track titles are manual translations, romanizations or alternate-script
+aliases stored on the track without changing its canonical title. Phone and TV
+default to **Off**; Settings > Appearance > Alternate titles can show them in
+detail/player surfaces only or as the primary title. Dense rows stay fixed-height
+and single-line with ellipsis. Search matches every alias and uses Unicode NFKC,
+full-width folding, Arabic diacritic/tatweel removal and alef/yeh/ta-marbuta
+variants; display text is never rewritten.
+
+Artist relation links resolve the provider spelling `Buszquez` to the local
+`Buzsquez` profile, so DLB membership opens the populated artist page. Artist
+About pages no longer show MusicBrainz or VK profile links. Player credits use
+local performer names immediately while the host checks its cache; only a missing
+album entry asks MusicBrainz, and mobile retries briefly without an endless
+spinner or final error. LRCLIB matching accepts small duration drift (up to six
+seconds) while still requiring matching title, artist and album.
+
 Settings > Library > Album titles controls whether the full player appends the
 release year to the album name. The default is on, matching the existing
 labels; the underlying year metadata is unchanged.

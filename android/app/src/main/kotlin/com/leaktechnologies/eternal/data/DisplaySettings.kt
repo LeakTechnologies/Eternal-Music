@@ -54,8 +54,7 @@ class DisplaySettings(context: Context) {
       prefs.edit().putBoolean(KEY_WINTER_FROST, value).apply()
     }
 
-  /**
-   * Whether the TV rail shows the desktop address next to the connection state.
+  /** Whether the TV rail shows the desktop address next to the connection state.
    * The state is always visible; the address can be hidden for a cleaner panel.
    * Default: shown, because a TV is often the only screen near the listener.
    */
@@ -65,6 +64,16 @@ class DisplaySettings(context: Context) {
       prefs.edit().putBoolean(KEY_SHOW_DESKTOP_ADDRESS, value).apply()
     }
 
+  /**
+   * Alternate-title presentation on phone/TV: off, in detail/player surfaces
+   * only, or as the primary title. Default: off to keep dense layouts stable.
+   */
+  var alternateTitleMode: AlternateTitleMode
+    get() = AlternateTitleMode.from(prefs.getString(KEY_ALTERNATE_TITLE_MODE, null))
+    set(value) {
+      prefs.edit().putString(KEY_ALTERNATE_TITLE_MODE, value.id).apply()
+    }
+
   private companion object {
     const val KEY_SHOW_ALBUM_YEAR = "show-album-year"
     const val KEY_FEATURE_CREDIT_STYLE = "feature-credit-style"
@@ -72,5 +81,16 @@ class DisplaySettings(context: Context) {
     const val KEY_COLOUR_CODED_LYRICS = "colour-coded-lyrics"
     const val KEY_WINTER_FROST = "winter-frost"
     const val KEY_SHOW_DESKTOP_ADDRESS = "show-desktop-address"
+    const val KEY_ALTERNATE_TITLE_MODE = "alternate-title-mode"
+  }
+}
+
+enum class AlternateTitleMode(val id: String, val label: String) {
+  Off("off", "Off"),
+  Details("details", "Details only"),
+  Primary("primary", "Primary title");
+
+  companion object {
+    fun from(id: String?): AlternateTitleMode = entries.firstOrNull { it.id == id } ?: Off
   }
 }

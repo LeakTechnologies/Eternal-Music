@@ -30,7 +30,7 @@ internal fun filterSongs(tracks: List<CatalogTrack>, query: String, format: Stri
   val term = query.trim()
   return tracks.filter { track ->
     (format == "All formats" || songFormat(track) == format) &&
-      (term.isEmpty() || listOf(track.title, track.artist, track.album, track.albumArtist)
+      (term.isEmpty() || trackSearchValues(track)
         .any { catalogSearchMatches(it, term) })
   }
 }
@@ -211,7 +211,7 @@ private fun SongResult(
       Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Text(
-            track.title,
+            trackDisplayTitle(track, LocalAlternateTitleMode.current),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,

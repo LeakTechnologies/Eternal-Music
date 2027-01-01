@@ -11,7 +11,8 @@ use anyhow::{Context, Result};
 use plist::Value;
 
 use crate::model::{
-    Library, Membership, PersistentId, Playlist, PlaylistId, Rating, Track, TrackId,
+    normalize_title_aliases, Library, Membership, PersistentId, Playlist, PlaylistId, Rating,
+    TitleAlias, Track, TrackId,
 };
 
 /// Convert `file://localhost/C:/Example/Music/x.mp3` (and the `file:///C:/...` variant) into a
@@ -354,6 +355,29 @@ fn parse_track(id: TrackId, d: &plist::Dictionary) -> Track {
     t.rating_updated_at = get(d, "Rating Updated At").and_then(as_u64);
     if let Some(v) = get(d, "Album Rating") {
         t.album_rating = as_rating(v);
+    }
+    if let Some(Value::Array(items)) = get(d, "Alternate Titles") {
+        let parsed: Vec<TitleAlias> = items
+            .iter()
+            .filter_map(|item| match item {
+                Value::Dictionary(entry) => Some(TitleAlias {
+                    title: get(entry, "Title")
+                        .and_then(as_string)
+                        .unwrap_or_default(),
+                    language: get(entry, "Language")
+                        .and_then(as_string)
+                        .unwrap_or_else(|| "und".into()),
+                    kind: get(entry, "Kind")
+                        .and_then(as_string)
+                        .unwrap_or_else(|| "translation".into()),
+                    source: get(entry, "Source")
+                        .and_then(as_string)
+                        .unwrap_or_else(|| "manual".into()),
+                }),
+                _ => None,
+            })
+            .collect();
+        t.alternate_titles = normalize_title_aliases(&parsed).unwrap_or_default();
     }
     if let Some(v) = get(d, "File Folder Count") {
         t.file_folder_count = as_u32(v);

@@ -304,6 +304,23 @@ fn update_track(record: &mut Dictionary, track: &Track) {
     set_optional_string(record, "Grouping", &track.grouping);
     set_optional_string(record, "Kind", &track.kind);
     set_optional_string(record, "Track Type", &track.track_type);
+    if track.alternate_titles.is_empty() {
+        record.remove("Alternate Titles");
+    } else {
+        let items = track
+            .alternate_titles
+            .iter()
+            .map(|alias| {
+                let mut entry = Dictionary::new();
+                entry.insert("Title".into(), Value::String(alias.title.clone()));
+                entry.insert("Language".into(), Value::String(alias.language.clone()));
+                entry.insert("Kind".into(), Value::String(alias.kind.clone()));
+                entry.insert("Source".into(), Value::String(alias.source.clone()));
+                Value::Dictionary(entry)
+            })
+            .collect();
+        record.insert("Alternate Titles".into(), Value::Array(items));
+    }
 
     set_integer(record, "Track Number", track.track_number.map(u64::from));
     set_integer(record, "Disc Number", track.disc_number.map(u64::from));

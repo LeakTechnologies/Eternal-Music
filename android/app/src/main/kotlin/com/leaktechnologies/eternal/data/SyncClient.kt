@@ -39,6 +39,14 @@ data class ArtistCredits(
 )
 
 @Serializable
+data class TitleAlias(
+  val title: String = "",
+  val language: String = "und",
+  val kind: String = "translation",
+  val source: String = "manual",
+)
+
+@Serializable
 data class CatalogTrack(
   val id: String,
   val title: String,
@@ -64,6 +72,7 @@ data class CatalogTrack(
   @SerialName("album_rating") val albumRating: Int? = null,
   val composer: String? = null,
   @SerialName("rating_updated_at") val ratingUpdatedAt: Long? = null,
+  @SerialName("alternate_titles") val alternateTitles: List<TitleAlias> = emptyList(),
   @kotlinx.serialization.Transient val localUri: String? = null,
   @kotlinx.serialization.Transient val localArtworkUri: String? = null,
   @SerialName("display_artist") val displayArtist: String = "",

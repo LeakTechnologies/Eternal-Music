@@ -40,8 +40,9 @@ pub use decode::{open_decoder, Decoder, PcmBlock};
 pub use encode::{Converted, Converter, Encoder, EncoderSettings, Tags};
 pub use mix::{select_mix, MixPick, MixRequest, MixTrack};
 pub use model::{
-    Condition, ExplicitEdit, Field, Library, Membership, Operator, PersistentId, Playlist,
-    PlaylistId, Rule, SmartCriteria, Track, TrackId, TrackMetadataEdit, TrackRelink, Value,
+    normalize_title_aliases, Condition, ExplicitEdit, Field, Library, Membership, Operator,
+    PersistentId, Playlist, PlaylistId, Rule, SmartCriteria, TitleAlias, Track, TrackId,
+    TrackMetadataEdit, TrackRelink, Value,
 };
 pub use playback::{
     decode_fully, AudioOutput, CddaOpener, PlayState, Player, PlayerStatus, QueueItem, RepeatMode,

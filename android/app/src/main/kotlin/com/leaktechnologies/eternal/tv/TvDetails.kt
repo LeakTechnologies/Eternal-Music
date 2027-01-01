@@ -116,6 +116,7 @@ import com.leaktechnologies.eternal.data.ArtistProfile
 import com.leaktechnologies.eternal.data.ArtistProfileReply
 import com.leaktechnologies.eternal.data.CatalogPlaylist
 import com.leaktechnologies.eternal.data.CatalogTrack
+import com.leaktechnologies.eternal.data.AlternateTitleMode
 import com.leaktechnologies.eternal.data.LyricsLine
 import com.leaktechnologies.eternal.data.LyricsReply
 import com.leaktechnologies.eternal.data.SyncClient
@@ -141,6 +142,8 @@ import com.leaktechnologies.eternal.ui.main.discNumber
 import com.leaktechnologies.eternal.ui.main.catalogName
 import com.leaktechnologies.eternal.ui.main.displayAlbumArtist
 import com.leaktechnologies.eternal.ui.main.displayArtist
+import com.leaktechnologies.eternal.ui.main.LocalAlternateTitleMode
+import com.leaktechnologies.eternal.ui.main.trackDisplayTitle
 import com.leaktechnologies.eternal.ui.main.displayCreditSegments
 import com.leaktechnologies.eternal.ui.main.PerformerLegend
 import com.leaktechnologies.eternal.ui.main.UnderlinedLyricText
@@ -528,7 +531,7 @@ internal fun TvAlbumDetail(
               Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                   TvRolloverText(
-                    text = track.title,
+                    text = trackDisplayTitle(track, LocalAlternateTitleMode.current),
                     active = focused,
                     fontSize = 18.sp,
                     color = rowInk,
@@ -728,7 +731,7 @@ internal fun TvPlaylistDetail(
             Column(Modifier.weight(1f)) {
               Row(verticalAlignment = Alignment.CenterVertically) {
                 TvRolloverText(
-                  text = track.title,
+                  text = trackDisplayTitle(track, LocalAlternateTitleMode.current),
                   active = focused,
                   fontSize = 19.sp,
                   modifier = Modifier.weight(1f, fill = false),
@@ -975,7 +978,7 @@ internal fun TvArtistDetail(
             Column(Modifier.weight(1f)) {
               Row(verticalAlignment = Alignment.CenterVertically) {
                 TvRolloverText(
-                  text = track.title,
+                  text = trackDisplayTitle(track, LocalAlternateTitleMode.current),
                   active = focused,
                   fontSize = 19.sp,
                   modifier = Modifier.weight(1f, fill = false),
@@ -1258,6 +1261,8 @@ internal fun TvSettingsScreen(
   onShowDesktopAddressChange: (Boolean) -> Unit,
   ignoreLeadingArtistArticles: Boolean,
   onIgnoreLeadingArtistArticlesChange: (Boolean) -> Unit,
+  alternateTitleMode: AlternateTitleMode = AlternateTitleMode.Off,
+  onAlternateTitleModeChange: (AlternateTitleMode) -> Unit = {},
   artistPlayWindow: ArtistPlayWindow = ArtistPlayWindow.Month,
   onArtistPlayWindowChange: (ArtistPlayWindow) -> Unit = {},
   hiddenArtists: Set<String>,
@@ -1383,6 +1388,24 @@ internal fun TvSettingsScreen(
           }
         }
       }
+      Text("Alternate titles", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp))
+      Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        AlternateTitleMode.entries.forEach { mode ->
+          TvSettingsActionButton(
+            onClick = { onAlternateTitleModeChange(mode) },
+            outlined = mode != alternateTitleMode,
+          ) {
+            Text(mode.label)
+          }
+        }
+      }
+      Text("Saved on this TV. Off keeps original titles in every layout.",
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp))
     }
     SettingsGroup("Home") {
       Text("Ranking duration", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)

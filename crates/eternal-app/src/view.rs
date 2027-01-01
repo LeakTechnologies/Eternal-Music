@@ -16,13 +16,18 @@ pub(crate) fn search_text(value: &str) -> String {
 }
 
 fn sort_text(value: &str) -> String {
-    let lowered = value.to_lowercase();
+    let normalized: String = value.nfkc().collect();
+    let lowered = normalized.to_lowercase();
     let mut folded = String::with_capacity(value.len());
     for character in lowered.nfd() {
         if is_combining_mark(character) {
             continue;
         }
         match character {
+            '\u{0640}' => {}
+            '\u{0622}' | '\u{0623}' | '\u{0625}' | '\u{0671}' => folded.push('\u{0627}'),
+            '\u{0649}' => folded.push('\u{064a}'),
+            '\u{0629}' => folded.push('\u{0647}'),
             'ß' => folded.push_str("ss"),
             'æ' => folded.push_str("ae"),
             'œ' => folded.push_str("oe"),
@@ -1237,6 +1242,7 @@ impl LibraryView {
                         || [t.name.as_deref(), t.artist.as_deref(), t.album.as_deref()]
                             .into_iter()
                             .flatten()
+                            .chain(t.alternate_titles.iter().map(|alias| alias.title.as_str()))
                             .any(|v| search_text(v).contains(&query))
                 })
             })
@@ -3537,6 +3543,9 @@ mod tests {
         assert_eq!(search_text("Bj\u{00f6}rk"), "bjork");
         assert_eq!(search_text("Ame"), "ame");
         assert_eq!(search_text("$ana"), "sana");
+        assert_eq!(search_text("أَحْمَد"), "احمد");
+        assert_eq!(search_text("شُـلْحَة"), "شلحه");
+        assert_eq!(search_text("ＡＢＣ"), "abc");
     }
 
     #[test]

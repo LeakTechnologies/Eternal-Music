@@ -30,7 +30,7 @@ internal object ArtistRelations {
     ArtistRelationGroup(
       "DLB",
       listOf(
-        ArtistMember("Buszquez"),
+        ArtistMember("Buzsquez"),
         ArtistMember("romanov.dlb", aliases = listOf("Egor Romanov")),
         ArtistMember("godblessed_teo"),
         ArtistMember("Lolli"),
@@ -120,6 +120,15 @@ internal object ArtistRelations {
 
   data class RelationLink(val label: String, val artistName: String)
 
+  /** Provider spelling variants that resolve to the same local artist profile. */
+  private val providerAliases = mapOf(
+    "buszquez" to "Buzsquez",
+    "buzsquez" to "Buzsquez",
+  )
+
+  fun canonicalName(name: String): String =
+    providerAliases[name.trim().lowercase()] ?: name.trim()
+
   fun memberOf(artist: String): List<String> {
     val key = norm(artist)
     return groups.filter { g -> g.members.any { matches(it, key) } }.map { it.group }
@@ -202,7 +211,10 @@ internal object ArtistRelations {
   }
 
   private fun matches(member: ArtistMember, key: String): Boolean {
-    return norm(member.name) == key || member.aliases.any { norm(it) == key }
+    val normalized = norm(canonicalName(key))
+    return norm(member.name) == normalized ||
+      member.aliases.any { norm(it) == normalized } ||
+      norm(canonicalName(member.name)) == normalized
   }
 
   private fun groupFor(key: String): ArtistRelationGroup? {

@@ -106,6 +106,9 @@ pub struct CatalogTrack {
     pub rating_updated_at: Option<u64>,
     #[serde(default)]
     pub composer: Option<String>,
+    /// Optional display aliases (translation, romanization, alternate script).
+    #[serde(default)]
+    pub alternate_titles: Vec<eternal_core::TitleAlias>,
 }
 
 /// A playlist as a client sees it. Membership is an ordered list of catalog
@@ -896,6 +899,7 @@ impl SyncLibrary {
                     album_rating: track.album_rating,
                     rating_updated_at: track.rating_updated_at,
                     composer: track.composer.clone(),
+                    alternate_titles: track.alternate_titles.clone(),
                 });
                 sources.insert(
                     id,
@@ -1149,6 +1153,7 @@ impl SyncLibrary {
                 album_rating: track.album_rating,
                 rating_updated_at: track.rating_updated_at,
                 composer: track.composer.clone(),
+                alternate_titles: track.alternate_titles.clone(),
             });
             core_ids.insert(track.track_id, id.clone());
             sources.insert(
@@ -6706,11 +6711,13 @@ fn same_text(left: &str, right: &str) -> bool {
     left.trim().to_lowercase() == right.trim().to_lowercase()
 }
 
+const LYRICS_DURATION_TOLERANCE_MS: f64 = 6_000.0;
+
 fn duration_matches(provider_seconds: Option<f64>, local_ms: Option<u64>) -> bool {
     let (Some(provider_seconds), Some(local_ms)) = (provider_seconds, local_ms) else {
         return true;
     };
-    (provider_seconds * 1000.0 - local_ms as f64).abs() <= 2000.0
+    (provider_seconds * 1000.0 - local_ms as f64).abs() <= LYRICS_DURATION_TOLERANCE_MS
 }
 
 fn parse_lrclib_record(body: &str) -> Option<LrclibRecord> {
@@ -7893,6 +7900,7 @@ mod tests {
                 album_rating: None,
                 rating_updated_at: None,
                 composer: None,
+                alternate_titles: Vec::new(),
             }],
         };
         SyncLibrary {
@@ -9879,6 +9887,32 @@ mod tests {
             lyricsfile: None,
         };
         assert!(record_matches_track(&record, &track));
+    }
+
+    #[test]
+    fn lrclib_accepts_a_few_seconds_of_duration_drift() {
+        let mut library = library();
+        let track = &mut library.catalog.tracks[0];
+        track.title = "How We Party".to_owned();
+        track.artist = "DJ Blyatman; XS Project".to_owned();
+        track.album_artist = "DJ Blyatman; XS Project".to_owned();
+        track.album = "How We Party".to_owned();
+        track.duration_ms = Some(268_788);
+        let track = track.clone();
+        let record = LrclibRecord {
+            id: Some(16_433_529),
+            instrumental: false,
+            duration: Some(272.0),
+            track_name: Some("How We Party".to_owned()),
+            artist_name: Some("DJ Blyatman & XS Project".to_owned()),
+            album_name: Some("How We Party".to_owned()),
+            plain_lyrics: None,
+            synced_lyrics: None,
+            lyricsfile: None,
+        };
+        assert!(record_matches_track(&record, &track));
+        assert!(duration_matches(Some(272.0), Some(268_788)));
+        assert!(!duration_matches(Some(280.0), Some(268_788)));
     }
 
     #[test]

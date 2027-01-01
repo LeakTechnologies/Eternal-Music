@@ -306,7 +306,7 @@ internal fun AddSongsToPlaylistSheet(
     val term = query.trim()
     if (term.isEmpty()) tracks
     else tracks.filter { track ->
-      listOf(track.title, track.artist, track.album, track.albumArtist)
+      trackSearchValues(track)
         .any { catalogSearchMatches(it, term) }
     }
   }

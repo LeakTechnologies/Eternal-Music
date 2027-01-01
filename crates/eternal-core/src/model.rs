@@ -41,6 +41,92 @@ impl std::fmt::Display for TrackId {
 )]
 pub struct PersistentId(pub u64);
 
+/// An alternate presentation title for a track. The canonical title stays
+/// untouched; aliases carry their own language tag and kind so a translation,
+/// romanization or alternate-script title can be displayed optionally.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TitleAlias {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub language: String,
+    #[serde(default = "default_title_alias_kind")]
+    pub kind: String,
+    #[serde(default = "default_title_alias_source")]
+    pub source: String,
+}
+
+fn default_title_alias_kind() -> String {
+    "translation".to_owned()
+}
+
+fn default_title_alias_source() -> String {
+    "manual".to_owned()
+}
+
+impl Default for TitleAlias {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            language: "und".to_owned(),
+            kind: default_title_alias_kind(),
+            source: default_title_alias_source(),
+        }
+    }
+}
+
+/// Validate, trim and deduplicate alternate titles before they reach storage.
+pub fn normalize_title_aliases(aliases: &[TitleAlias]) -> Result<Vec<TitleAlias>, String> {
+    if aliases.len() > 16 {
+        return Err("At most 16 alternate titles can be stored for one track.".into());
+    }
+    let mut normalized = Vec::new();
+    for alias in aliases {
+        let title = alias.title.trim();
+        if title.is_empty() {
+            continue;
+        }
+        if title.chars().count() > 500 {
+            return Err("Alternate title is too long.".into());
+        }
+        let language = {
+            let value = alias.language.trim();
+            if value.is_empty() { "und" } else { value }
+        };
+        if language.len() > 32 || !language.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err("Language must be a BCP 47 tag such as en, ar, ar-Latn, ja or zh-Hant.".into());
+        }
+        let kind = match alias.kind.trim().to_ascii_lowercase().as_str() {
+            "" | "translation" | "translate" => "translation",
+            "romanization" | "transliteration" => "romanization",
+            "alias" | "alternate" | "alternate_script" | "alternate-script" => "alias",
+            _ => return Err("Alternate title kind must be translation, romanization or alias.".into()),
+        };
+        let source = {
+            let value = alias.source.trim();
+            if value.is_empty() { "manual" } else { value }
+        };
+        if source.chars().count() > 64 {
+            return Err("Alternate title source is too long.".into());
+        }
+        let duplicate = normalized.iter().any(|existing: &TitleAlias| {
+            existing.title.eq_ignore_ascii_case(title)
+                && existing.language.eq_ignore_ascii_case(language)
+                && existing.kind.eq_ignore_ascii_case(kind)
+        });
+        if duplicate {
+            continue;
+        }
+        normalized.push(TitleAlias {
+            title: title.to_owned(),
+            language: language.to_owned(),
+            kind: kind.to_owned(),
+            source: source.to_owned(),
+        });
+    }
+    Ok(normalized)
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Track {
     pub track_id: TrackId,
@@ -51,6 +137,9 @@ pub struct Track {
     pub artist: Option<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
+    /// Optional display aliases (translation, romanization, alternate script).
+    #[serde(default)]
+    pub alternate_titles: Vec<TitleAlias>,
     // Explicit XML sort overrides; absence differs from an empty override.
     // Selection fallback and collation still require the REA ordering audit.
     pub sort_name: Option<String>,
@@ -179,6 +268,8 @@ pub struct TrackMetadataEdit {
     pub disc_number: Option<u32>,
     pub compilation: Option<bool>,
     pub explicit: ExplicitEdit,
+    /// `Some` replaces the alternate-title list; `None` leaves it untouched.
+    pub alternate_titles: Option<Vec<TitleAlias>>,
 }
 
 /// A recovered location for a track whose file moved. Only the fields that
@@ -571,6 +662,11 @@ impl Library {
         if edit.disc_number.is_some_and(|number| number == 0) {
             return Err("Disc number must be 1 or greater.".into());
         }
+        let alternate_titles = edit
+            .alternate_titles
+            .as_ref()
+            .map(|aliases| normalize_title_aliases(aliases))
+            .transpose()?;
         let track = self
             .tracks
             .get_mut(&id)
@@ -593,7 +689,10 @@ impl Library {
             || track.track_number != edit.track_number
             || track.disc_number != edit.disc_number
             || track.media.compilation != edit.compilation
-            || track.explicit != explicit;
+            || track.explicit != explicit
+            || alternate_titles
+                .as_ref()
+                .is_some_and(|aliases| track.alternate_titles != *aliases);
         let old_name = track.name.clone();
         let old_artist = track.artist.clone();
         let old_album = track.album.clone();
@@ -613,6 +712,9 @@ impl Library {
         track.media.compilation = edit.compilation;
         track.media.compilation_diagnostic = None;
         track.explicit = explicit;
+        if let Some(aliases) = alternate_titles {
+            track.alternate_titles = aliases;
+        }
         // A sort override that merely mirrored the old display value should
         // follow the edit. A deliberately different custom sort stays put.
         if track.sort_name.is_some() && track.sort_name == old_name {
@@ -766,6 +868,87 @@ mod tests {
         assert_eq!(track.name.as_deref(), Some("New"));
         assert_eq!(track.sort_name.as_deref(), Some("New"));
         assert_eq!(track.sort_artist.as_deref(), Some("Custom Sort"));
+    }
+
+    #[test]
+    fn alternate_titles_normalize_validate_and_deduplicate() {
+        let aliases = normalize_title_aliases(&[
+            TitleAlias {
+                title: " Whore ".into(),
+                language: "EN".into(),
+                kind: "translate".into(),
+                source: "".into(),
+            },
+            TitleAlias {
+                title: "whore".into(),
+                language: "en".into(),
+                kind: "translation".into(),
+                source: "manual".into(),
+            },
+            TitleAlias {
+                title: "Whore".into(),
+                language: "en".into(),
+                kind: "transliteration".into(),
+                source: "manual".into(),
+            },
+            TitleAlias {
+                title: "   ".into(),
+                language: "ar".into(),
+                kind: "alias".into(),
+                source: "manual".into(),
+            },
+        ])
+        .unwrap();
+        assert_eq!(aliases.len(), 2);
+        assert_eq!(aliases[0].title, "Whore");
+        assert_eq!(aliases[0].kind, "translation");
+        assert_eq!(aliases[1].kind, "romanization");
+        assert!(normalize_title_aliases(&[TitleAlias {
+            title: "Title".into(),
+            language: "en us".into(),
+            kind: "translation".into(),
+            source: "manual".into(),
+        }])
+        .is_err());
+        assert!(normalize_title_aliases(&[TitleAlias {
+            title: "Title".into(),
+            language: "en".into(),
+            kind: "guess".into(),
+            source: "manual".into(),
+        }])
+        .is_err());
+    }
+
+    #[test]
+    fn explicit_rating_edit_preserves_alternate_titles() {
+        let mut library = Library::default();
+        let id = library.add_track(Track {
+            name: Some("шлюха".into()),
+            alternate_titles: vec![TitleAlias {
+                title: "Whore".into(),
+                language: "en".into(),
+                kind: "translation".into(),
+                source: "manual".into(),
+            }],
+            ..Default::default()
+        });
+        let edit = TrackMetadataEdit {
+            alternate_titles: Some(vec![TitleAlias {
+                title: "Slut".into(),
+                language: "en".into(),
+                kind: "translation".into(),
+                source: "manual".into(),
+            }]),
+            ..Default::default()
+        };
+        assert!(library.set_track_metadata(id, &edit).unwrap());
+        assert_eq!(library.track(id).unwrap().alternate_titles[0].title, "Slut");
+        let retains = TrackMetadataEdit {
+            explicit: ExplicitEdit::Explicit,
+            ..Default::default()
+        };
+        assert!(library.set_track_metadata(id, &retains).unwrap());
+        assert_eq!(library.track(id).unwrap().alternate_titles[0].title, "Slut");
     }
 
     #[test]

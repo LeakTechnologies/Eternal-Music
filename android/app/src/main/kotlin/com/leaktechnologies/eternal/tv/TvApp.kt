@@ -155,6 +155,8 @@ import com.leaktechnologies.eternal.ui.main.catalogName
 import com.leaktechnologies.eternal.ui.main.catalogSortKey
 import com.leaktechnologies.eternal.ui.main.controlInk
 import com.leaktechnologies.eternal.ui.main.displayArtist
+import com.leaktechnologies.eternal.ui.main.LocalAlternateTitleMode
+import com.leaktechnologies.eternal.ui.main.trackDisplayTitle
 import com.leaktechnologies.eternal.ui.main.mediaItem
 import com.leaktechnologies.eternal.ui.main.playerBackdrop
 import com.leaktechnologies.eternal.ui.main.playerInk
@@ -712,6 +714,7 @@ private fun TvLibraryScreen(
     mutableStateOf(displaySettings.ignoreLeadingArtistArticles)
   }
   var showDesktopAddress by remember { mutableStateOf(displaySettings.showDesktopAddress) }
+  var alternateTitleMode by remember { mutableStateOf(displaySettings.alternateTitleMode) }
   val hiddenArtists by viewModel.hiddenArtists.collectAsStateWithLifecycle()
   val artistPlayWindow by viewModel.artistPlayWindow.collectAsStateWithLifecycle()
   val mixContinue by viewModel.mixContinue.collectAsStateWithLifecycle()
@@ -1121,6 +1124,7 @@ private fun TvLibraryScreen(
   CompositionLocalProvider(
     LocalTvContextMenuActions provides menuActions,
     LocalTvContextMenuOpen provides contextMenuOpen,
+    LocalAlternateTitleMode provides alternateTitleMode,
   ) {
   // The shared lava host sits behind all screens. Hide the library while the
   // full player is open so its rows cannot show through the transparent player
@@ -1235,6 +1239,11 @@ private fun TvLibraryScreen(
                 onIgnoreLeadingArtistArticlesChange = { checked ->
                   ignoreLeadingArtistArticles = checked
                   displaySettings.ignoreLeadingArtistArticles = checked
+                },
+                alternateTitleMode = alternateTitleMode,
+                onAlternateTitleModeChange = { mode ->
+                  alternateTitleMode = mode
+                  displaySettings.alternateTitleMode = mode
                 },
                 artistPlayWindow = artistPlayWindow,
                 onArtistPlayWindowChange = { window -> viewModel.setArtistPlayWindow(window) },
@@ -2130,7 +2139,7 @@ private fun TvTrackShelf(
           RoundedCornerShape(10.dp), track.localUri)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
           TvRolloverText(
-            text = track.title,
+            text = trackDisplayTitle(track, LocalAlternateTitleMode.current),
             active = focused,
             fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
@@ -2513,7 +2522,7 @@ private fun TvRankedTrackGrid(
           modifier = Modifier.padding(top = 6.dp),
         ) {
           TvRolloverText(
-            text = track.title,
+            text = trackDisplayTitle(track, LocalAlternateTitleMode.current),
             active = focused,
             fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
@@ -2722,7 +2731,7 @@ private fun TvSongList(
         Column(Modifier.weight(1f)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             TvRolloverText(
-              text = track.title,
+              text = trackDisplayTitle(track, LocalAlternateTitleMode.current),
               active = focused,
               fontSize = 20.sp,
               modifier = Modifier.weight(1f, fill = false),

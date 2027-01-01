@@ -248,6 +248,7 @@ import com.leaktechnologies.eternal.data.CatalogPlaylist
 import com.leaktechnologies.eternal.data.CatalogTrack
 import com.leaktechnologies.eternal.data.ConnectionStore
 import com.leaktechnologies.eternal.data.Discovery
+import com.leaktechnologies.eternal.data.AlternateTitleMode
 import com.leaktechnologies.eternal.data.DisplaySettings
 import com.leaktechnologies.eternal.data.PlaylistQuickAddStore
 import com.leaktechnologies.eternal.data.RecentCollection
@@ -405,6 +406,7 @@ fun MainScreen(
     mutableStateOf(displaySettings.ignoreLeadingArtistArticles)
   }
   var colourCodedLyrics by remember { mutableStateOf(displaySettings.colourCodedLyrics) }
+  var alternateTitleMode by remember { mutableStateOf(displaySettings.alternateTitleMode) }
   var mediaController by remember { mutableStateOf<MediaController?>(null) }
   var controllerAttempt by remember { mutableIntStateOf(0) }
   var controllerFailure by remember { mutableStateOf<String?>(null) }
@@ -459,6 +461,7 @@ fun MainScreen(
     else -> emptyList()
   }
   var showFontMenu by remember { mutableStateOf(false) }
+  var showAlternateTitleMenu by remember { mutableStateOf(false) }
   var showThemePicker by remember { mutableStateOf(false) }
   var showConnectionStatus by remember { mutableStateOf(false) }
   var showHiddenArtistsDialog by remember { mutableStateOf(false) }
@@ -598,6 +601,7 @@ fun MainScreen(
               LocalSetAutoDownload provides { id, enabled -> viewModel.setPlaylistAutoDownload(id, enabled) },
               LocalActiveDownloadTrack provides downloadStatus?.trackId,
               LocalPreviouslyDownloaded provides previouslyDownloaded,
+              LocalAlternateTitleMode provides alternateTitleMode,
             ) {
               Box(Modifier.fillMaxSize().padding(padding)) {
                 LibraryScreen(current, rootMode, mediaController, displayName, showAlbumYear = showAlbumYear, ignoreLeadingArtistArticles = ignoreLeadingArtistArticles, colourCodedLyrics = colourCodedLyrics, modifier = Modifier.fillMaxSize(), detailDestinations = libraryDetails, onModeChange = { libraryMode = it; selectRoot(it) }, onBackToHome = { selectRoot(RootMode.Home) }, onRetryConnection = viewModel::retryRestore, offlineNotice = offlineNotice, downloadStatus = downloadStatus, onCancelDownloads = viewModel::cancelDownloadBatch, recent = recent, recentPlayTimes = recentPlayTimes, recentCollections = recentCollections, onRecordCollection = { viewModel.recordRecentCollection(current.identity, it) }, playHistory = playHistory, recentTrackPlays = recentTrackPlays, artistPlayWindow = artistPlayWindow, onRecordPlay = { viewModel.recordPlay(current.identity, it) }, onPlayCompleted = { track, audibleMs -> viewModel.recordCompletedPlay(current.host, track, audibleMs) }, onPlaybackStarted = { viewModel.startPlaybackPresence(current.host, it) }, onPlaybackHeartbeat = { track, playing, positionMs, audibleMs, _ -> viewModel.heartbeatPlaybackPresence(current.host, track, playing, positionMs, audibleMs) }, onPlaybackEnded = { track, reason, positionMs, audibleMs -> viewModel.endPlaybackPresence(current.host, track, reason, positionMs, audibleMs) }, mixContinue = mixContinue, onToggleMixContinue = { viewModel.toggleMixContinue() }, onDetailOpenChange = { detailOpen = it }, openPlayerRequest = openPlayerRequest, hiddenArtists = hiddenArtists, onSetArtistHidden = viewModel::setArtistHidden, onRatingApplied = viewModel::setRating, onDownload = viewModel::download, onDownloadAlbum = viewModel::downloadAlbum, onDownloadPlaylist = viewModel::downloadPlaylist, onRemoveLocal = viewModel::removeLocalCopy)
@@ -968,6 +972,48 @@ fun MainScreen(
               }
             }
           }
+
+          Text(
+            "Alternate titles",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+          )
+          Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            OutlinedButton(
+              onClick = { showAlternateTitleMenu = true },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(alternateTitleMode.label, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+              Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose alternate title display")
+            }
+            DropdownMenu(
+              expanded = showAlternateTitleMenu,
+              onDismissRequest = { showAlternateTitleMenu = false },
+            ) {
+              AlternateTitleMode.entries.forEach { mode ->
+                DropdownMenuItem(
+                  text = { Text(mode.label) },
+                  leadingIcon = {
+                    if (mode == alternateTitleMode) {
+                      Icon(Icons.Filled.Check, contentDescription = "Selected")
+                    }
+                  },
+                  onClick = {
+                    showAlternateTitleMenu = false
+                    alternateTitleMode = mode
+                    displaySettings.alternateTitleMode = mode
+                  },
+                )
+              }
+            }
+          }
+          Text(
+            "Off keeps original titles only. Details shows translations in player and info views; Primary swaps the displayed title. Saved on this device.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+          )
 
           SettingsDivider()
           SettingsSection("Lyrics")
@@ -3267,7 +3313,7 @@ internal fun MiniPlayer(
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-              track.title,
+              trackDisplayTitle(track, LocalAlternateTitleMode.current),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
               color = miniInk,
@@ -4187,41 +4233,39 @@ internal fun FullPlayer(
     ) {
       return@LaunchedEffect
     }
-    if (currentCredits == null) creditsLoading = true
+    // The host owns the MusicBrainz cache and only contacts MusicBrainz when
+    // this album has no fresh entry. This screen never blocks on that fetch:
+    // local performer credits stay visible and a few quiet retries pick up a
+    // late cache fill without an endless spinner or a final error banner.
+    creditsLoading = false
     creditsError = null
-    var retryDelay = 1_200L
-    repeat(12) {
-      if (state.connection == HostConnection.Checking) {
-        creditsError = "Checking the desktop for credits\u2026"
-        creditsLoading = false
-        return@LaunchedEffect
-      }
-      if (state.connection == HostConnection.Offline) {
-        creditsError = "MusicBrainz credits need the desktop connection."
-        creditsLoading = false
-        return@LaunchedEffect
-      }
+    if (state.connection == HostConnection.Checking) {
+      creditsError = "Checking the desktop for credits\u2026"
+      return@LaunchedEffect
+    }
+    if (state.connection == HostConnection.Offline) {
+      creditsError = "MusicBrainz credits need the desktop connection."
+      return@LaunchedEffect
+    }
+    var retryDelay = 1_500L
+    repeat(3) {
       try {
         val reply = withContext(Dispatchers.IO) {
           client.trackCredits(state.host, state.token, track.id)
         }
         credits = reply
         if (reply.status != "pending") {
-          creditsLoading = false
+          creditsError = null
           return@LaunchedEffect
         }
-        creditsError = null
-        creditsLoading = true
       } catch (error: Exception) {
         if (error is kotlinx.coroutines.CancellationException) throw error
         creditsError = error.message ?: "MusicBrainz credits are unavailable."
-        creditsLoading = false
         return@LaunchedEffect
       }
       delay(retryDelay)
-      retryDelay = (retryDelay * 3 / 2).coerceAtMost(5_000L)
+      retryDelay = (retryDelay * 3 / 2).coerceAtMost(4_000L)
     }
-    creditsLoading = false
   }
   fun openPanel(tab: PlayerPanelTab) {
     panelTab = tab
@@ -4843,7 +4887,7 @@ private fun PlayerActionsSheet(
           Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(
-                track.title,
+                trackDisplayTitle(track, LocalAlternateTitleMode.current),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -5087,14 +5131,17 @@ private fun PlayerDetails(
   modifier: Modifier = Modifier,
 ) {
   Column(modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+    val alternateMode = LocalAlternateTitleMode.current
+    val shownTitle = trackDisplayTitle(track, alternateMode)
+    val alternateTitle = trackAlternateTitle(track, alternateMode)
     val titleStyle = MaterialTheme.typography.headlineMedium
     // Let the title take one line unless it actually needs two. Reserving a
     // second line for every track leaves a visible gap under short titles.
     val titleSize = when {
-      compact && track.title.length > 40 -> 20.sp
+      compact && shownTitle.length > 40 -> 20.sp
       compact -> 22.sp
-      track.title.length > 52 -> 22.sp
-      track.title.length > 36 -> 24.sp
+      shownTitle.length > 52 -> 22.sp
+      shownTitle.length > 36 -> 24.sp
       else -> titleStyle.fontSize
     }
     val titleLineSp = if (titleStyle.lineHeight == TextUnit.Unspecified) {
@@ -5109,15 +5156,16 @@ private fun PlayerDetails(
     // artwork and controls stay fixed, while short metadata is centred as one
     // group instead of opening a gap between the title and artist.
     val metadataFrameHeight = with(LocalDensity.current) {
-      if (compact) (titleLineSp * 1.55f + bodyLineSp * 1.45f + 2f).sp.toDp()
-      else (titleLineSp * 2f + bodyLineSp * 2f + 6f).sp.toDp()
+      val extra = if (alternateTitle != null) bodyLineSp else 0f
+      if (compact) (titleLineSp * 1.55f + bodyLineSp * 1.45f + extra + 2f).sp.toDp()
+      else (titleLineSp * 2f + bodyLineSp * 2f + extra + 6f).sp.toDp()
     }
     val metadata: @Composable () -> Unit = {
       Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
           val titleWidth = with(LocalDensity.current) { maxWidth.roundToPx() }
           val measuredTitle = rememberTextMeasurer().measure(
-            text = AnnotatedString(track.title),
+            text = AnnotatedString(shownTitle),
             style = titleStyle.copy(fontSize = titleSize),
             maxLines = Int.MAX_VALUE,
             softWrap = true,
@@ -5128,7 +5176,7 @@ private fun PlayerDetails(
           val titleOverflows = measuredTitle.lineCount > 2
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-              track.title,
+              shownTitle,
               style = titleStyle.copy(fontSize = titleSize),
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = if (titleOverflows) 1 else 2,
@@ -5154,6 +5202,16 @@ private fun PlayerDetails(
               )
             }
           }
+        }
+        if (alternateTitle != null) {
+          Text(
+            alternateTitle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+          )
         }
         val album = track.album.trim()
         val hasArtist = track.artistCredits.credits.isNotEmpty() || displayArtist(track).isNotBlank()
@@ -5485,7 +5543,11 @@ private fun TrackInfoFields(
   onOpenArtist: ((String) -> Unit)? = null,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    InfoRow("Title", track.title)
+    val alternateMode = LocalAlternateTitleMode.current
+    InfoRow("Title", trackDisplayTitle(track, alternateMode))
+    trackAlternateTitle(track, alternateMode)?.let { alternate ->
+      InfoRow(if (alternateMode == AlternateTitleMode.Primary) "Original title" else "Alternate title", alternate)
+    }
     MetadataPerformerRow("Performers", trackPerformerChipNames(track), onOpenArtist)
     InfoRow("Album", track.album)
     InfoRow("Format", track.format)
@@ -5533,54 +5595,38 @@ private fun PlayerPanelCredits(
   error: String?,
   onOpenArtist: ((String) -> Unit)? = null,
 ) {
-  if (loading) {
-    Text(
-      "Loading MusicBrainz credits\u2026",
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.padding(top = 12.dp),
-    )
-    return
-  }
-  if (credits == null) {
-    Text(
-      error ?: "MusicBrainz credits have not been loaded yet.",
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.padding(top = 12.dp),
-    )
-    return
-  }
-  if (credits.status == "pending") {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-      modifier = Modifier.padding(top = 12.dp),
-    ) {
-      CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+  val localPerformers = trackPerformerChipNames(track)
+  if (loading || credits == null || credits.status == "pending") {
+    Column(Modifier.padding(top = 8.dp)) {
+      if (localPerformers.isNotEmpty()) {
+        MetadataPerformerRow("Performers", localPerformers, onOpenArtist)
+      }
       Text(
-        credits.message.ifBlank { "Fetching MusicBrainz credits\u2026" },
+        "Using local credits; detailed MusicBrainz credits are updating in the background.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 6.dp),
       )
     }
     return
   }
   if (credits.status != "found") {
-    Text(
-      credits.message.ifBlank {
-        if (credits.status == "unavailable") "MusicBrainz is unavailable right now."
-        else "MusicBrainz has no credits for this recording."
-      },
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.padding(top = 12.dp),
-    )
+    Column(Modifier.padding(top = 8.dp)) {
+      if (localPerformers.isNotEmpty()) {
+        MetadataPerformerRow("Performers", localPerformers, onOpenArtist)
+      }
+      Text(
+        "Showing local credits. Detailed MusicBrainz credits are not available right now.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 6.dp),
+      )
+    }
     return
   }
   Column(Modifier.padding(top = 8.dp)) {
     val performers = creditPerformerChipNames(credits.performers)
-      .ifEmpty { trackPerformerChipNames(track) }
+      .ifEmpty { localPerformers }
     MetadataPerformerRow("Performers", performers, onOpenArtist)
     val grouped = credits.credits.groupBy { creditRoleLabel(it.role) }
     grouped.entries

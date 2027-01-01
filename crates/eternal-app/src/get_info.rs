@@ -6,7 +6,7 @@ use crate::{
     view::LibraryView,
 };
 use eternal_core::artist_credits::{ArtistCredits, CreditRole};
-use eternal_core::{ExplicitEdit, Track, TrackId, TrackMetadataEdit};
+use eternal_core::{ExplicitEdit, TitleAlias, Track, TrackId, TrackMetadataEdit};
 use slint::{Model, ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 
@@ -164,6 +164,17 @@ pub fn metadata_edit(info: &InfoData) -> Result<TrackMetadataEdit, String> {
         "no" | "false" | "0" => Some(false),
         _ => return Err("Compilation must be Yes or No.".into()),
     };
+    let alternate_title = info.alternate_title.trim();
+    let alternate_titles = if alternate_title.is_empty() {
+        Some(Vec::new())
+    } else {
+        Some(vec![TitleAlias {
+            title: alternate_title.to_owned(),
+            language: info.alternate_language.trim().to_owned(),
+            kind: info.alternate_kind.trim().to_owned(),
+            source: "manual".to_owned(),
+        }])
+    };
     Ok(TrackMetadataEdit {
         name: Some(name.to_owned()),
         artist: text(&info.artist),
@@ -186,6 +197,7 @@ pub fn metadata_edit(info: &InfoData) -> Result<TrackMetadataEdit, String> {
         } else {
             ExplicitEdit::Unknown
         },
+        alternate_titles,
     })
 }
 
@@ -710,6 +722,7 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
             .map(SharedString::from)
             .collect::<Vec<_>>(),
     ));
+    let alternate = track.alternate_titles.first();
     InfoData {
         name: track.display_name().into(),
         artist: text(&track.artist),
@@ -773,6 +786,9 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
         collaboration_style: collaboration_style.into(),
         collaboration_style_custom: false,
         codec_chips: codec_chips.into(),
+        alternate_title: alternate.map(|alias| alias.title.clone()).unwrap_or_default().into(),
+        alternate_language: alternate.map(|alias| alias.language.clone()).unwrap_or_default().into(),
+        alternate_kind: alternate.map(|alias| alias.kind.clone()).unwrap_or_else(|| "translation".into()).into(),
     }
 }
 
