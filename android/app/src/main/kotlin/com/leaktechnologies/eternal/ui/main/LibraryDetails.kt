@@ -642,27 +642,21 @@ internal fun ArtistDetail(artist: String, tracks: List<CatalogTrack>, client: Sy
         val saved = ArtistImageStore.save(context, artist, uri)
         if (saved) {
           artistImageError = null
-          val uploaded = withContext(Dispatchers.IO) {
-            val bytes = ArtistImageStore.bytes(context, artist)
-            if (bytes == null || host.isBlank() || token.isBlank()) {
-              false
-            } else {
-              runCatching { client.uploadArtistPortrait(host, token, artist, bytes) }.isSuccess
-            }
-          }
-          if (uploaded) {
-            ArtistImageStore.markUploaded(context, artist)
-          } else {
-            artistImageError = "Saved on this phone; the desktop could not store it yet."
-          }
         } else {
           artistImageError = "Could not use that image."
         }
       }
     }
   }
-  LaunchedEffect(artist, host, token) {
-    if (host.isBlank() || token.isBlank()) return@LaunchedEffect
+  val imageRevision = ArtistImageStore.revision.value
+  LaunchedEffect(artist, host, token, imageRevision) {
+    if (!withContext(Dispatchers.IO) { ArtistImageStore.needsUpload(context, artist) }) {
+      return@LaunchedEffect
+    }
+    if (host.isBlank() || token.isBlank()) {
+      artistImageError = "Saved on this phone; connect to the desktop to sync it."
+      return@LaunchedEffect
+    }
     while (withContext(Dispatchers.IO) { ArtistImageStore.needsUpload(context, artist) }) {
       val uploaded = withContext(Dispatchers.IO) {
         val bytes = ArtistImageStore.bytes(context, artist)
@@ -678,6 +672,7 @@ internal fun ArtistDetail(artist: String, tracks: List<CatalogTrack>, client: Sy
         artistImageError = null
         break
       }
+      artistImageError = "Saved on this phone; the desktop could not store it yet."
       delay(30_000)
     }
   }

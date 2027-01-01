@@ -53,6 +53,14 @@ internal object ArtistRelations {
       listOf(ArtistActivityPeriod(beginYear = 2020, present = true)),
     ),
     ArtistRelationGroup(
+      "ITZY",
+      listOf(
+        ArtistMember("Yeji"), ArtistMember("Lia"), ArtistMember("Ryujin"),
+        ArtistMember("Chaeryeong"), ArtistMember("Yuna"),
+      ),
+      listOf(ArtistActivityPeriod(beginYear = 2019, present = true)),
+    ),
+    ArtistRelationGroup(
       "LE SSERAFIM",
       listOf(
         ArtistMember("Sakura"), ArtistMember("Kim Chaewon"), ArtistMember("Huh Yunjin"), ArtistMember("Kazuha"), ArtistMember("Hong Eunchae"),

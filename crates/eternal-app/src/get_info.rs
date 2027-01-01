@@ -786,9 +786,18 @@ fn data_with_credits(track: &Track, resolved: Option<&ArtistCredits>) -> InfoDat
         collaboration_style: collaboration_style.into(),
         collaboration_style_custom: false,
         codec_chips: codec_chips.into(),
-        alternate_title: alternate.map(|alias| alias.title.clone()).unwrap_or_default().into(),
-        alternate_language: alternate.map(|alias| alias.language.clone()).unwrap_or_default().into(),
-        alternate_kind: alternate.map(|alias| alias.kind.clone()).unwrap_or_else(|| "translation".into()).into(),
+        alternate_title: alternate
+            .map(|alias| alias.title.clone())
+            .unwrap_or_default()
+            .into(),
+        alternate_language: alternate
+            .map(|alias| alias.language.clone())
+            .unwrap_or_default()
+            .into(),
+        alternate_kind: alternate
+            .map(|alias| alias.kind.clone())
+            .unwrap_or_else(|| "translation".into())
+            .into(),
     }
 }
 

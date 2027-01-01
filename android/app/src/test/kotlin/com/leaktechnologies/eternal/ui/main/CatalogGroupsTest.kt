@@ -520,4 +520,71 @@ class CatalogGroupsTest {
     assertEquals(listOf("one", "two", "last", "disc2"), albumOrder(tracks).map { it.id })
     assertEquals(1, discNumber(tracks[2]))
   }
+
+  @Test fun evidenceBackedCommaCreditsSplitIntoCollaborators() {
+    val oliver = CatalogTrack(
+      "ting", "TING TING TING (with Oliver Heldens)", "ITZY, Oliver Heldens",
+      "IT'z ME", albumArtist = "ITZY",
+    )
+    assertEquals(listOf("ITZY", "Oliver Heldens"), artistNames(oliver))
+    assertEquals(listOf("ITZY", "Oliver Heldens"), catalogArtists(listOf(oliver)).map { it.name })
+    assertEquals("ITZY, Oliver Heldens", displayArtist(oliver))
+    assertEquals(listOf("collaborator", "collaborator"), performerCredits(oliver).map { it.role })
+
+    val weapon = CatalogTrack(
+      "weapon", "Weapon (With Newnion, FLOOR) (Prod.Czaer)", "ITZY, Czaer",
+      "Street Dance Girls Fighter(SGF) Special", albumArtist = "Various Artists",
+    )
+    assertEquals(listOf("ITZY", "Czaer"), artistNames(weapon))
+    assertEquals("ITZY, Czaer", displayArtist(weapon))
+
+    val earth = CatalogTrack(
+      "september", "September", "Earth, Wind & Fire",
+      "The Best of Earth, Wind & Fire, Vol. 1", albumArtist = "Earth, Wind & Fire",
+    )
+    assertEquals(listOf("Earth, Wind & Fire"), artistNames(earth))
+
+    val unresolved = CatalogTrack("drop", "DROP TOP", "INJI, Eddie Zuko", "LFG")
+    assertEquals(listOf("INJI, Eddie Zuko"), artistNames(unresolved))
+    val inji = unresolved.copy(albumArtist = "INJI")
+    assertEquals(listOf("INJI", "Eddie Zuko"), artistNames(inji))
+  }
+
+  @Test fun musicBrainzNativeNameUsesLatinCreditForArtistPageAndSearch() {
+    val ryujin = CatalogTrack(
+      id = "run-away", title = "Run Away", artist = "ITZY", album = "BORN TO BE",
+      albumArtist = "ITZY",
+      artistCredits = ArtistCredits(
+        rawArtist = "ITZY",
+        credits = listOf(
+          ArtistCredit(
+            name = "류진", creditedName = "RYUJIN",
+            artistMbid = "d9c9d459-f412-425a-9bac-fe7b1312cd74",
+            joinPhrase = "", role = "main", source = "music_brainz",
+          ),
+        ),
+        displayCredit = "RYUJIN",
+      ),
+    )
+    assertEquals(listOf("RYUJIN"), artistNames(ryujin))
+    val artist = catalogArtists(listOf(ryujin)).single()
+    assertEquals("RYUJIN", artist.name)
+    assertTrue(catalogArtistMatches(artist, "ryujin"))
+    assertTrue(catalogArtistMatches(artist, "류진"))
+    assertTrue(trackSearchValues(ryujin).any { catalogSearchMatches(it, "류진") })
+    val collaborations = artistAlbumCollections("RYUJIN", listOf(ryujin)).collaborations
+    assertEquals(listOf("run-away"), collaborations.flatMap { it.tracks }.map { it.id })
+
+    val lia = ryujin.copy(
+      id = "lia-solo", title = "Solo", artistCredits = ArtistCredits(
+        rawArtist = "ITZY",
+        credits = listOf(
+          ArtistCredit(name = "리아", creditedName = "LIA", role = "main", source = "music_brainz"),
+        ),
+        displayCredit = "LIA",
+      ),
+    )
+    assertEquals(listOf("LIA"), artistNames(lia))
+    assertEquals(listOf("LIA"), catalogArtists(listOf(lia)).map { it.name })
+  }
 }

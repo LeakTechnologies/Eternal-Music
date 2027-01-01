@@ -91,20 +91,38 @@ pub fn normalize_title_aliases(aliases: &[TitleAlias]) -> Result<Vec<TitleAlias>
         }
         let language = {
             let value = alias.language.trim();
-            if value.is_empty() { "und" } else { value }
+            if value.is_empty() {
+                "und"
+            } else {
+                value
+            }
         };
-        if language.len() > 32 || !language.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-            return Err("Language must be a BCP 47 tag such as en, ar, ar-Latn, ja or zh-Hant.".into());
+        if language.len() > 32
+            || !language
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
+            return Err(
+                "Language must be a BCP 47 tag such as en, ar, ar-Latn, ja or zh-Hant.".into(),
+            );
         }
         let kind = match alias.kind.trim().to_ascii_lowercase().as_str() {
             "" | "translation" | "translate" => "translation",
             "romanization" | "transliteration" => "romanization",
             "alias" | "alternate" | "alternate_script" | "alternate-script" => "alias",
-            _ => return Err("Alternate title kind must be translation, romanization or alias.".into()),
+            _ => {
+                return Err(
+                    "Alternate title kind must be translation, romanization or alias.".into(),
+                )
+            }
         };
         let source = {
             let value = alias.source.trim();
-            if value.is_empty() { "manual" } else { value }
+            if value.is_empty() {
+                "manual"
+            } else {
+                value
+            }
         };
         if source.chars().count() > 64 {
             return Err("Alternate title source is too long.".into());

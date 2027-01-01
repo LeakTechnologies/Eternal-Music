@@ -445,10 +445,10 @@ internal fun artistAlbumCollections(artist: String, tracks: List<CatalogTrack>):
 /** Structured album-artist credits, reconciling comma-separated joint billing. */
 internal fun albumArtistCredits(track: CatalogTrack): List<ArtistCredit> {
   val stored = normalizedCreditRoles(track.albumArtistCredits.credits)
-  if (stored.isNotEmpty()) return stored
+  if (stored.isNotEmpty()) return stored.map(::canonicalArtistCredit)
   val raw = track.albumArtist.trim()
-  if (raw.isEmpty()) return performerCredits(track)
-  val direct = performerCreditsForRaw(raw, "")
+  if (raw.isEmpty()) return performerCredits(track).map(::canonicalArtistCredit)
+  val direct = performerCreditsForRaw(raw, "").map(::canonicalArtistCredit)
   val directOwners = direct.filter { roleOwnsRelease(it.role) }
   if (directOwners.size != 1) return direct
   val performers = performerCredits(track).filter { roleOwnsRelease(it.role) }
@@ -488,6 +488,125 @@ private fun normalizeAffiliationIdentity(name: String): String {
   val words = right.split(Regex("\\s+")).filter { it.isNotBlank() }
   if (left.isEmpty() || right.isEmpty() || words.size > 4 || right.contains(';') || right.contains('&') || right.contains(',')) return trimmed
   return left
+}
+
+private fun hasNonLatinLetter(value: String): Boolean {
+  var offset = 0
+  while (offset < value.length) {
+    val codePoint = value.codePointAt(offset)
+    if (Character.isLetter(codePoint)) {
+      val script = Character.UnicodeScript.of(codePoint)
+      if (script != Character.UnicodeScript.LATIN &&
+        script != Character.UnicodeScript.COMMON &&
+        script != Character.UnicodeScript.INHERITED
+      ) return true
+    }
+    offset += Character.charCount(codePoint)
+  }
+  return false
+}
+
+private fun isLatinName(value: String): Boolean {
+  var hasLatin = false
+  var offset = 0
+  while (offset < value.length) {
+    val codePoint = value.codePointAt(offset)
+    if (Character.isLetter(codePoint)) {
+      if (Character.UnicodeScript.of(codePoint) != Character.UnicodeScript.LATIN) return false
+      hasLatin = true
+    }
+    offset += Character.charCount(codePoint)
+  }
+  return hasLatin
+}
+
+/**
+ * Artist pages and sorting use a Latin printed credit when MusicBrainz stores
+ * the identity in another script (for example 류진 / RYUJIN or 리아 / LIA).
+ * The native name stays available for search through the raw credit list.
+ */
+internal fun artistCreditDisplayName(credit: ArtistCredit): String {
+  val identity = credit.name.trim()
+  val credited = credit.creditedName.trim()
+  if (identity.isNotEmpty() && credited.isNotEmpty() &&
+    hasNonLatinLetter(identity) && isLatinName(credited)
+  ) return credited
+  return identity.ifEmpty { credited }
+}
+
+private fun canonicalArtistCredit(credit: ArtistCredit): ArtistCredit {
+  val display = artistCreditDisplayName(credit)
+  return if (display == credit.name) credit else credit.copy(name = display)
+}
+
+private fun splitCommaParts(value: String): List<String> =
+  value.split(',').map(String::trim).filter { it.isNotEmpty() }
+
+private fun titleParentheticals(title: String): List<String> {
+  val result = mutableListOf<String>()
+  var index = 0
+  while (index < title.length) {
+    val open = title[index]
+    if (open == '(' || open == '[') {
+      val close = if (open == '(') ')' else ']'
+      val end = title.indexOf(close, index + 1)
+      if (end > index) {
+        val inner = title.substring(index + 1, end).trim()
+        if (inner.isNotEmpty()) result += inner
+        index = end + 1
+        continue
+      }
+    }
+    index++
+  }
+  return result
+}
+
+private fun commaCreditHasEvidence(
+  parts: List<String>,
+  title: String,
+  albumArtist: String,
+): Boolean {
+  val album = albumArtist.trim()
+  if (album.isNotEmpty() && parts.any { catalogName(it) == catalogName(album) }) return true
+  for (inner in titleParentheticals(title)) {
+    val lower = inner.trim().lowercase(Locale.ROOT)
+    for (marker in listOf("with ", "prod.", "prod ", "produced by ")) {
+      if (!lower.startsWith(marker)) continue
+      val phrase = lower.removePrefix(marker).trim()
+      if (phrase.isNotEmpty() && parts.drop(1).any { titleContainsCreditName(phrase, it) }) return true
+    }
+  }
+  return false
+}
+
+private fun expandCommaCollaborations(
+  credits: List<ArtistCredit>,
+  title: String,
+  albumArtist: String,
+): List<ArtistCredit> {
+  val expanded = mutableListOf<ArtistCredit>()
+  var changed = false
+  for (credit in credits) {
+    if (credit.source != "local_tags" || ',' !in credit.name) {
+      expanded += credit
+      continue
+    }
+    val parts = splitCommaParts(credit.name)
+    if (parts.size < 2 || !commaCreditHasEvidence(parts, title, albumArtist)) {
+      expanded += credit
+      continue
+    }
+    changed = true
+    parts.forEachIndexed { index, part ->
+      expanded += credit.copy(
+        name = part,
+        creditedName = part,
+        joinPhrase = if (index == parts.lastIndex) credit.joinPhrase else ", ",
+      )
+    }
+  }
+  return if (changed) normalizedCreditRoles(expanded) else expanded
 }
 private val leadingFeaturedRegex = Regex(
   "^(feat\\.?|ft\\.?|featuring)\\s+(.+)$",
@@ -588,7 +707,11 @@ private fun inferTitleFeaturedCredits(credits: List<ArtistCredit>, title: String
   return normalizedCreditRoles(joined)
 }
 
-private fun performerCreditsForRaw(raw: String, title: String): List<ArtistCredit> {
+private fun performerCreditsForRaw(
+  raw: String,
+  title: String,
+  albumArtist: String = "",
+): List<ArtistCredit> {
   if (raw.trim().isEmpty()) return emptyList()
   val parts = splitArtistNames(raw)
   val recovered = mutableListOf<ArtistCredit>()
@@ -632,30 +755,35 @@ private fun performerCreditsForRaw(raw: String, title: String): List<ArtistCredi
     }
     credit.copy(joinPhrase = join)
   }
-  return inferTitleFeaturedCredits(normalised, title)
+  val titled = inferTitleFeaturedCredits(normalised, title)
+  return expandCommaCollaborations(titled, title, albumArtist).map(::canonicalArtistCredit)
 }
 
 /** Recover explicit local credits from catalogs predating structured roles. */
 internal fun performerCredits(track: CatalogTrack): List<ArtistCredit> {
   val stored = normalizedCreditRoles(track.artistCredits.credits)
-  if (stored.size > 1) {
-    return if (stored.all { it.source == "local_tags" }) {
+  val base = if (stored.size > 1) {
+    if (stored.all { it.source == "local_tags" }) {
       inferTitleFeaturedCredits(stored, track.title)
     } else {
       stored
     }
+  } else {
+    val single = stored.singleOrNull()
+    if (single != null && single.source != "local_tags") {
+      stored
+    } else {
+      val raw = single?.name?.takeIf { it.isNotBlank() }
+        ?: track.artist.ifBlank { track.albumArtist }
+      val trimmedRaw = raw.trim()
+      if (single != null && splitArtistNames(raw).size == 1 &&
+        inlineFeaturedRegex.matchEntire(trimmedRaw) == null &&
+        leadingFeaturedRegex.matchEntire(trimmedRaw) == null
+      ) stored else performerCreditsForRaw(raw, track.title, track.albumArtist)
+    }
   }
-  val single = stored.singleOrNull()
-  if (single != null && single.source != "local_tags") return stored
-
-  val raw = single?.name?.takeIf { it.isNotBlank() }
-    ?: track.artist.ifBlank { track.albumArtist }
-  val trimmedRaw = raw.trim()
-  if (single != null && splitArtistNames(raw).size == 1 &&
-    inlineFeaturedRegex.matchEntire(trimmedRaw) == null &&
-    leadingFeaturedRegex.matchEntire(trimmedRaw) == null
-  ) return stored
-  return performerCreditsForRaw(raw, track.title)
+  return expandCommaCollaborations(base, track.title, track.albumArtist)
+    .map(::canonicalArtistCredit)
 }
 
 // The artist index is about primary performers. Featured credits remain in
@@ -759,6 +887,23 @@ internal fun catalogArtists(
     compareBy<CatalogArtist> { artistSortKey(it.name, ignoreLeadingArticles) }
       .thenBy { it.key },
   )
+
+/** Match an artist card by its display name or any written credit alias. */
+internal fun catalogArtistMatches(artist: CatalogArtist, query: String): Boolean {
+  if (catalogSearchMatches(artist.name, query)) return true
+  val term = query.trim()
+  if (term.isEmpty()) return true
+  return artist.tracks.any { track ->
+    track.artistCredits.credits.any { credit ->
+      catalogSearchMatches(credit.name, term) ||
+        (credit.creditedName.isNotBlank() && catalogSearchMatches(credit.creditedName, term))
+    } ||
+      performerCredits(track).any { credit ->
+        catalogSearchMatches(credit.name, term) ||
+          (credit.creditedName.isNotBlank() && catalogSearchMatches(credit.creditedName, term))
+      }
+  }
+}
 
 /** The time windows available for the Home artist ranking. */
 enum class ArtistPlayWindow(val key: String, val label: String, val days: Long?) {

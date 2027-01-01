@@ -333,6 +333,16 @@ album entry asks MusicBrainz, and mobile retries briefly without an endless
 spinner or final error. LRCLIB matching accepts small duration drift (up to six
 seconds) while still requiring matching title, artist and album.
 
+Comma-separated main credits split into separate collaborator identities only
+when a single album artist or a title credit such as `(with ...)` / `(Prod. ...)`
+provides evidence; names such as Earth, Wind & Fire stay intact. MusicBrainz
+credits whose primary name is non-Latin use their Latin printed credit for the
+artist card, sorting and search while the native name remains searchable, and
+ITZY is included in the curated member relations. Chosen mobile artist portraits
+are normalized to a host-supported JPEG/PNG before storage and upload, and a
+failed upload stays pending and retries while the artist page or connection is
+active.
+
 Settings > Library > Album titles controls whether the full player appends the
 release year to the album name. The default is on, matching the existing
 labels; the underlying year metadata is unchanged.

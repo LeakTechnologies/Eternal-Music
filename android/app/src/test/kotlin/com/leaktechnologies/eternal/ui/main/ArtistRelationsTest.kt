@@ -14,4 +14,10 @@ class ArtistRelationsTest {
     assertTrue(ArtistRelations.memberLinks("DLB").any { it.artistName == "Buzsquez" })
     assertFalse(ArtistRelations.memberLinks("DLB").any { it.artistName == "Buszquez" })
   }
+
+  @Test fun itzyMembersResolveFromLatinArtistNames() {
+    assertTrue(ArtistRelations.memberOfLinks("RYUJIN").any { it.artistName == "ITZY" })
+    assertTrue(ArtistRelations.memberOfLinks("LIA").any { it.artistName == "ITZY" })
+    assertTrue(ArtistRelations.memberLinks("ITZY").any { it.artistName == "Ryujin" })
+  }
 }

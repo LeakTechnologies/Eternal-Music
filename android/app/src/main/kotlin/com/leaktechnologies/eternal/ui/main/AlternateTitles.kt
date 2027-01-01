@@ -68,4 +68,7 @@ internal fun trackAlternateTitle(track: CatalogTrack, mode: AlternateTitleMode):
 
 internal fun trackSearchValues(track: CatalogTrack): List<String> =
   listOf(track.title, track.artist, track.album, track.albumArtist) +
+    artistNames(track) + displayArtistNames(track) +
+    track.artistCredits.credits.flatMap { listOf(it.name, it.creditedName) } +
+    track.albumArtistCredits.credits.flatMap { listOf(it.name, it.creditedName) } +
     track.alternateTitles.map { it.title }

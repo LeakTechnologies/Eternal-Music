@@ -361,9 +361,7 @@ fn parse_track(id: TrackId, d: &plist::Dictionary) -> Track {
             .iter()
             .filter_map(|item| match item {
                 Value::Dictionary(entry) => Some(TitleAlias {
-                    title: get(entry, "Title")
-                        .and_then(as_string)
-                        .unwrap_or_default(),
+                    title: get(entry, "Title").and_then(as_string).unwrap_or_default(),
                     language: get(entry, "Language")
                         .and_then(as_string)
                         .unwrap_or_else(|| "und".into()),

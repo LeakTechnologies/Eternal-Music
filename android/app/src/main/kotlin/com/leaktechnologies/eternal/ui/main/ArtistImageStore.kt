@@ -1,14 +1,22 @@
 package com.leaktechnologies.eternal.ui.main
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
+import java.nio.ByteBuffer
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * A user-chosen artist portrait. Album art is a useful fallback when no
@@ -18,6 +26,7 @@ import java.util.Locale
  */
 internal object ArtistImageStore {
   private const val MaxBytes = 24 * 1024 * 1024
+  private const val UploadEdgePx = 2048
   private const val PendingPrefs = "eternal-artist-image-pending"
   private const val SyncedPrefs = "eternal-artist-image-synced"
   val revision = mutableStateOf(0L)
@@ -98,10 +107,67 @@ internal object ArtistImageStore {
   fun bytes(context: Context, artist: String): ByteArray? =
     file(context, artist).takeIf { it.isFile }?.readBytes()
 
+  /**
+   * The host accepts JPEG, PNG and WebP only. Samsung galleries commonly hand
+   * back HEIC/HEIF or large originals, so normalize every chosen image before
+   * storing or uploading it; otherwise the local preview works while the host
+   * rejects the upload and the image disappears on reinstall.
+   */
+  private fun decodeUploadBitmap(bytes: ByteArray): Bitmap? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      return runCatching {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+          decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+          val width = info.size.width
+          val height = info.size.height
+          val edge = max(width, height)
+          if (edge > UploadEdgePx) {
+            val scale = UploadEdgePx.toFloat() / edge
+            decoder.setTargetSize(
+              (width * scale).roundToInt().coerceAtLeast(1),
+              (height * scale).roundToInt().coerceAtLeast(1),
+            )
+          }
+        }
+      }.getOrNull()
+    }
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    val edge = max(bounds.outWidth, bounds.outHeight)
+    while (edge / (sample * 2) >= UploadEdgePx) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull()
+  }
+
+  private fun normalizeArtistImage(bytes: ByteArray): ByteArray? {
+    val decoded = decodeUploadBitmap(bytes) ?: return null
+    val edge = max(decoded.width, decoded.height)
+    val scaled = if (edge > UploadEdgePx) {
+      val scale = UploadEdgePx.toFloat() / edge
+      Bitmap.createScaledBitmap(
+        decoded,
+        (decoded.width * scale).roundToInt().coerceAtLeast(1),
+        (decoded.height * scale).roundToInt().coerceAtLeast(1),
+        true,
+      )
+    } else {
+      decoded
+    }
+    val output = ByteArrayOutputStream()
+    val format = if (scaled.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+    val quality = if (format == Bitmap.CompressFormat.PNG) 100 else 90
+    val encoded = runCatching { scaled.compress(format, quality, output) }.getOrDefault(false)
+    if (scaled !== decoded) scaled.recycle()
+    decoded.recycle()
+    return if (encoded && output.size() > 0) output.toByteArray() else null
+  }
+
   suspend fun save(context: Context, artist: String, uri: Uri): Boolean =
     withContext(Dispatchers.IO) {
       runCatching {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+        val original = context.contentResolver.openInputStream(uri)?.use { stream ->
           val buffer = ByteArray(64 * 1024)
           val output = java.io.ByteArrayOutputStream()
           var total = 0
@@ -115,8 +181,9 @@ internal object ArtistImageStore {
           output.toByteArray()
         } ?: return@runCatching false
 
-        // Validate before replacing the existing override.
-        if (decodeArtwork(bytes, 512) == null) return@runCatching false
+        // Normalize and validate before replacing the existing override.
+        val bytes = normalizeArtistImage(original) ?: return@runCatching false
+        if (bytes.size > MaxBytes) return@runCatching false
         file(context, artist).writeBytes(bytes)
         markPendingUpload(context, artist)
         withContext(Dispatchers.Main) { revision.value++ }

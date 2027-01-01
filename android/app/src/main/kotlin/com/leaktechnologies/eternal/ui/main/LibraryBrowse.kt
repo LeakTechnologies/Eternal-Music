@@ -400,7 +400,7 @@ internal fun ArtistLibrary(tracks: List<CatalogTrack>, client: SyncClient, host:
       .filterNot { artist -> catalogName(artist.name) in hiddenKeys }
   }
   val shown = remember(artists, query) {
-    artists.filter { catalogSearchMatches(it.name, query) }
+    artists.filter { catalogArtistMatches(it, query) }
   }
   val sections = remember(shown, ignoreLeadingArtistArticles) {
     buildAlphabetSections(shown) { artistSortKey(it.name, ignoreLeadingArtistArticles) }

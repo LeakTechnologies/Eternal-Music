@@ -357,6 +357,49 @@ impl ArtistCredits {
         Some(Self::from_resolved(raw_artist, credits))
     }
 
+    /// Split an unresolved local comma credit only when the title or a single
+    /// album-artist owner provides explicit evidence for collaboration. This
+    /// keeps comma-containing names such as `Earth, Wind & Fire` intact while
+    /// treating `ITZY, Oliver Heldens` on `IT'z ME` (album artist `ITZY`) as
+    /// two credits. Authoritative MusicBrainz credits are never guessed at.
+    pub fn with_collaboration_evidence(mut self, title: &str, album_artist: &str) -> Self {
+        let mut expanded = Vec::with_capacity(self.credits.len());
+        let mut changed = false;
+        for credit in self.credits.drain(..) {
+            if credit.source != CreditSource::LocalTags || !credit.name.contains(',') {
+                expanded.push(credit);
+                continue;
+            }
+            let parts = comma_credit_parts(&credit.name);
+            if parts.len() < 2 || !comma_credit_has_evidence(&parts, title, album_artist) {
+                expanded.push(credit);
+                continue;
+            }
+            changed = true;
+            let last = parts.len() - 1;
+            for (index, part) in parts.into_iter().enumerate() {
+                let (identity, credited) = normalize_credit_name(&part, credit.role);
+                expanded.push(ArtistCredit {
+                    name: identity,
+                    credited_name: credited,
+                    artist_mbid: credit.artist_mbid.clone(),
+                    join_phrase: if index == last {
+                        credit.join_phrase.clone()
+                    } else {
+                        ", ".to_owned()
+                    },
+                    role: credit.role,
+                    source: credit.source,
+                });
+            }
+        }
+        self.credits = expanded;
+        if !changed {
+            return self;
+        }
+        self.normalized_roles()
+    }
+
     /// Apply explicit featured-role evidence from a title suffix such as
     /// `(feat. $ana & Vale42)` without changing the title or the raw artist
     /// tag. Only trailing credits whose names appear in that parenthetical are
@@ -501,6 +544,64 @@ impl ArtistCredits {
             .map(|id| format!("mbid:{id}"))
             .unwrap_or_else(|| format!("name:{}", credit.name.trim().to_lowercase()))
     }
+}
+
+fn comma_credit_parts(value: &str) -> Vec<String> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn comma_credit_has_evidence(parts: &[String], title: &str, album_artist: &str) -> bool {
+    let album = album_artist.trim();
+    if !album.is_empty()
+        && parts
+            .iter()
+            .any(|part| part.to_lowercase() == album.to_lowercase())
+    {
+        return true;
+    }
+    for inner in title_parentheticals(title) {
+        let lower = inner.trim().to_lowercase();
+        for marker in ["with ", "prod.", "prod ", "produced by "] {
+            let Some(rest) = lower.strip_prefix(marker) else {
+                continue;
+            };
+            let phrase = rest.trim();
+            if phrase.is_empty() {
+                continue;
+            }
+            if parts
+                .iter()
+                .skip(1)
+                .any(|part| title_contains_credit_name(phrase, part))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn title_parentheticals(title: &str) -> Vec<&str> {
+    let mut result = Vec::new();
+    for (open_index, open) in title.char_indices() {
+        if open != '(' && open != '[' {
+            continue;
+        }
+        let close = if open == '(' { ')' } else { ']' };
+        let rest = &title[open_index + open.len_utf8()..];
+        if let Some(end) = rest.find(close) {
+            let inner = rest[..end].trim();
+            if !inner.is_empty() {
+                result.push(inner);
+            }
+        }
+    }
+    result
 }
 
 fn normalize_credit_name(name: &str, role: CreditRole) -> (String, String) {
@@ -1058,5 +1159,76 @@ mod tests {
         let credits = ArtistCredits::from_musicbrainz("Katseye;Illit;LE SSERAFIM", &value).unwrap();
         assert_eq!(credits.display_credit, "Katseye, Illit & LE SSERAFIM");
         assert_eq!(credits.credits.len(), 3);
+    }
+
+    #[test]
+    fn comma_collaboration_evidence_splits_itzy_and_keeps_comma_names() {
+        let oliver_title = "TING TING TING (with Oliver Heldens)";
+        let oliver = ArtistCredits::from_local("ITZY, Oliver Heldens")
+            .with_title_featured(oliver_title)
+            .with_collaboration_evidence(oliver_title, "ITZY");
+        assert_eq!(
+            oliver
+                .credits
+                .iter()
+                .map(|credit| credit.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["ITZY", "Oliver Heldens"]
+        );
+        assert_eq!(oliver.credits[0].role, CreditRole::Collaborator);
+        assert_eq!(oliver.credits[1].role, CreditRole::Collaborator);
+        assert_eq!(oliver.display_credit, "ITZY, Oliver Heldens");
+        assert_eq!(oliver.raw_artist, "ITZY, Oliver Heldens");
+
+        let weapon_title = "Weapon (With Newnion, FLOOR) (Prod.Czaer)";
+        let weapon = ArtistCredits::from_local("ITZY, Czaer")
+            .with_title_featured(weapon_title)
+            .with_collaboration_evidence(weapon_title, "Various Artists");
+        assert_eq!(
+            weapon
+                .credits
+                .iter()
+                .map(|credit| credit.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["ITZY", "Czaer"]
+        );
+        assert_eq!(weapon.display_credit, "ITZY, Czaer");
+
+        let j_balvin = ArtistCredits::from_local("J Balvin, Dua Lipa, Bad Bunny feat. Tainy")
+            .with_title_featured("Un dia (One Day)")
+            .with_collaboration_evidence("Un dia (One Day)", "Dua Lipa");
+        assert_eq!(
+            j_balvin
+                .credits
+                .iter()
+                .map(|credit| credit.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["J Balvin", "Dua Lipa", "Bad Bunny", "Tainy"]
+        );
+        assert_eq!(j_balvin.credits[3].role, CreditRole::Featured);
+        assert_eq!(
+            j_balvin.display_credit,
+            "J Balvin, Dua Lipa, Bad Bunny feat. Tainy"
+        );
+
+        let earth = ArtistCredits::from_local("Earth, Wind & Fire")
+            .with_title_featured("September")
+            .with_collaboration_evidence("September", "Earth, Wind & Fire");
+        assert_eq!(earth.credits.len(), 1);
+        assert_eq!(earth.credits[0].name, "Earth, Wind & Fire");
+        assert_eq!(earth.credits[0].role, CreditRole::Main);
+
+        let unresolved = ArtistCredits::from_local("INJI, Eddie Zuko")
+            .with_title_featured("DROP TOP")
+            .with_collaboration_evidence("DROP TOP", "");
+        assert_eq!(unresolved.credits.len(), 1);
+        assert_eq!(unresolved.credits[0].name, "INJI, Eddie Zuko");
+
+        let inji = ArtistCredits::from_local("INJI, Eddie Zuko")
+            .with_title_featured("DROP TOP")
+            .with_collaboration_evidence("DROP TOP", "INJI");
+        assert_eq!(inji.credits.len(), 2);
+        assert_eq!(inji.credits[0].name, "INJI");
+        assert_eq!(inji.credits[1].name, "Eddie Zuko");
     }
 }

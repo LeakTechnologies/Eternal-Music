@@ -820,7 +820,8 @@ impl SyncLibrary {
                 let artist = artist.unwrap_or_default();
                 let artist_credits =
                     eternal_core::artist_credits::ArtistCredits::from_local(&artist)
-                        .with_title_featured(&title);
+                        .with_title_featured(&title)
+                        .with_collaboration_evidence(&title, &album_artist);
                 let album_artist_credits =
                     eternal_core::artist_credits::ArtistCredits::from_album_artist(
                         &album_artist,
@@ -1050,7 +1051,8 @@ impl SyncLibrary {
             let title = clean_title(&raw_title, artist.as_deref().unwrap_or(""), track_number);
             let artist = artist.unwrap_or_default();
             let artist_credits = eternal_core::artist_credits::ArtistCredits::from_local(&artist)
-                .with_title_featured(&title);
+                .with_title_featured(&title)
+                .with_collaboration_evidence(&title, &album_artist);
             let album_artist_credits =
                 eternal_core::artist_credits::ArtistCredits::from_album_artist(
                     &album_artist,

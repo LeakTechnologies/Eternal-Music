@@ -150,6 +150,7 @@ import com.leaktechnologies.eternal.ui.main.albumCount
 import com.leaktechnologies.eternal.ui.main.prefetchArtwork
 import com.leaktechnologies.eternal.ui.main.blend
 import com.leaktechnologies.eternal.ui.main.catalogAlbums
+import com.leaktechnologies.eternal.ui.main.catalogArtistMatches
 import com.leaktechnologies.eternal.ui.main.catalogArtists
 import com.leaktechnologies.eternal.ui.main.catalogName
 import com.leaktechnologies.eternal.ui.main.catalogSortKey
@@ -1494,7 +1495,7 @@ private fun TvSearchPanel(
   }
   val artists = remember(tracks, term) {
     if (term.isBlank()) emptyList()
-    else catalogArtists(tracks).filter { it.name.contains(term, true) }.take(8)
+    else catalogArtists(tracks).filter { catalogArtistMatches(it, term) }.take(8)
   }
   val songs = remember(tracks, term) {
     if (term.isBlank()) emptyList()

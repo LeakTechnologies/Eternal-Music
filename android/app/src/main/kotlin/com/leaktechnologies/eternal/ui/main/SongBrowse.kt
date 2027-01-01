@@ -279,7 +279,7 @@ internal fun GlobalSearchView(
   val artists = remember(tracks, term, ignoreLeadingArtistArticles) {
     if (term.isEmpty()) emptyList()
     else catalogArtists(tracks, ignoreLeadingArtistArticles)
-      .filter { catalogSearchMatches(it.name, term) }
+      .filter { catalogArtistMatches(it, term) }
   }
   val suggestedArtists = remember(tracks, ignoreLeadingArtistArticles) {
     catalogArtists(tracks, ignoreLeadingArtistArticles).take(6)
