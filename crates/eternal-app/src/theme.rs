@@ -179,6 +179,23 @@ fn normalize_accessible(colors: &mut [slint::Color]) {
     );
     set_role_color(colors, "accent_ink", accent_ink);
 
+    // The idle player wordmark is text on the recessed LCD gradient, not on
+    // the main window surfaces. Fit it against both gradient endpoints so an
+    // imported terminal palette cannot leave the wordmark unreadable.
+    let lcd_surfaces = vec![
+        role_color(colors, "lcd_top"),
+        role_color(colors, "lcd_bottom"),
+    ];
+    set_role_color(
+        colors,
+        "lcd_wordmark",
+        fit_foreground(
+            role_color(colors, "lcd_wordmark"),
+            &lcd_surfaces,
+            AA_HEADROOM,
+        ),
+    );
+
     for (role, backgrounds) in [
         ("selection_ink", vec!["selection"]),
         ("status_ink", vec!["status"]),
@@ -407,6 +424,8 @@ mod tests {
             ("accent_ink", "accent"),
             ("selection_ink", "selection"),
             ("status_ink", "status"),
+            ("lcd_wordmark", "lcd_top"),
+            ("lcd_wordmark", "lcd_bottom"),
             ("caution_ink", "caution_background"),
             ("caution_ink", "caution_hover"),
             ("caution_ink", "caution_pressed"),
@@ -433,6 +452,43 @@ mod tests {
                     ratio >= AA_NORMAL,
                     "{}: {foreground} on {background} is {ratio:.2}:1",
                     theme.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn core_slint_palettes_match_the_shared_catalogue() {
+        let ui = include_str!("../ui/theme.slint");
+        for (id, palette) in [
+            ("eternal-light", "EternalLightPalette"),
+            ("eternal-dark", "EternalDarkPalette"),
+            ("millennium", "MillenniumPalette"),
+            ("catppuccin-mocha", "CatppuccinMochaPalette"),
+        ] {
+            let header = format!("global {palette}");
+            let start = ui
+                .find(&header)
+                .unwrap_or_else(|| panic!("{palette} missing from theme.slint"));
+            let block = &ui[start..];
+            let block = &block[..block.find("\n}").expect("palette block end")];
+            let theme = spec(id).expect("core theme exists");
+            for line in block.lines() {
+                let Some(rest) = line.trim().strip_prefix("out property <color> ") else {
+                    continue;
+                };
+                let Some((role, value)) = rest.split_once(':') else {
+                    continue;
+                };
+                let role = role.trim().replace('-', "_");
+                let Some(expected) = theme.colors.get(&role).and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                let actual = value.trim().trim_end_matches(';').to_ascii_lowercase();
+                assert_eq!(
+                    actual,
+                    expected.to_ascii_lowercase(),
+                    "{id}.{role} drifted between theme.slint and catalog.json"
                 );
             }
         }
@@ -542,6 +598,13 @@ mod ui_guard_tests {
                 "{file} must follow the shared text-scale token"
             );
         }
+    }
+
+    #[test]
+    fn desktop_connect_status_follows_text_scale() {
+        let app = ui_source("app-window.slint");
+        assert!(app.contains("width: 112px + 44px * (Math.max(1.0, Tokens.text-scale) - 1.0);"));
+        assert!(app.contains("height: 28px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);"));
     }
 
     #[test]

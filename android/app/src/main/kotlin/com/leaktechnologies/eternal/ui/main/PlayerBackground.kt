@@ -106,9 +106,40 @@ internal fun paletteContrastAlpha(palette: ArtworkPalette?): Float {
 }
 
 /**
+ * Select the same eight-tone field the phone and TV lava shaders render.
+ * Keeping this shared between the renderer and the scrim solver prevents the
+ * contrast alpha from being computed against tones that were filtered out.
+ */
+internal fun phoneLavaField(
+  colors: List<Color>,
+  neutral: Color?,
+  vibrant: Color,
+  muted: Color,
+  accent: Color,
+): List<Color> {
+  val distinct = colors.distinct()
+  val chromatic = distinct.filter {
+    it.fieldChroma() >= 0.08f && it.luminance() >= 0.04f
+  }
+  // Once there are enough real hues, a neutral cover field gets at most one
+  // centre. Keep the sleeve's most populous neutral rather than banning
+  // black/white: a black cover can still contribute its own dark tone, just
+  // not dominate a blue/yellow field. Monochrome covers keep the full range.
+  val field = if (chromatic.size >= 3) {
+    val accentNeutral = neutral?.takeIf {
+      it.fieldChroma() < 0.08f || it.luminance() < 0.04f
+    }
+    chromatic.take(if (accentNeutral == null) 8 else 7) + listOfNotNull(accentNeutral)
+  } else {
+    distinct
+  }
+  return field.take(8).ifEmpty { listOf(vibrant, muted, accent) }
+}
+
+/**
  * The scrim strength needed for the actual lava field behind player text.
  * Mirrors the TV shader's subdued palette before solving for the smallest
- * surface-coloured overlay that keeps every field tone readable at AA.
+ * surface-coloured overlay that keeps every rendered field tone readable at AA.
  */
 internal fun playerLavaScrimAlpha(
   tones: List<Color>,
@@ -130,6 +161,23 @@ internal fun playerLavaScrimAlpha(
   }
   return high
 }
+
+/** Solve the scrim from the exact field [phoneLavaField] will render. */
+internal fun phoneLavaScrimAlpha(
+  colors: List<Color>,
+  neutral: Color?,
+  vibrant: Color,
+  muted: Color,
+  accent: Color,
+  surface: Color,
+  ink: Color,
+  minimum: Float = 4.6f,
+): Float = playerLavaScrimAlpha(
+  phoneLavaField(colors, neutral, vibrant, muted, accent),
+  surface,
+  ink,
+  minimum,
+)
 
 private data class LavaCentre(
   val baseX: Float,
@@ -195,23 +243,7 @@ internal fun AnimatedPlayerBackground(
   val phaseValue = phase.floatValue
   val animationsEnabled = rememberAnimationsEnabled()
   val meshPalette = remember(colors, neutral, washVibrant, washMuted, accent) {
-    val distinct = colors.distinct()
-    val chromatic = distinct.filter {
-      it.fieldChroma() >= 0.08f && it.luminance() >= 0.04f
-    }
-    // Once there are enough real hues, a neutral cover field gets at most one
-    // centre. Keep the sleeve's most populous neutral rather than banning
-    // black/white: a black cover can still contribute its own dark tone, just
-    // not dominate a blue/yellow field. Monochrome covers keep the full range.
-    val field = if (chromatic.size >= 3) {
-      val accentNeutral = neutral?.takeIf {
-        it.fieldChroma() < 0.08f || it.luminance() < 0.04f
-      }
-      chromatic.take(if (accentNeutral == null) 8 else 7) + listOfNotNull(accentNeutral)
-    } else {
-      distinct
-    }
-    field.take(8).ifEmpty { listOf(washVibrant, washMuted, accent) }
+    phoneLavaField(colors, neutral, washVibrant, washMuted, accent)
   }
   // Frost is the lava field plus a freezing pass. It shares the same centres,
   // flow, palette blend and animation clock instead of baking a second image,
@@ -434,19 +466,7 @@ internal fun PhoneLavaBackground(
   detail: Float = 1f,
 ) {
   val field = remember(colors, neutral, vibrant, muted, accent) {
-    val distinct = colors.distinct()
-    val chromatic = distinct.filter {
-      it.fieldChroma() >= 0.08f && it.luminance() >= 0.04f
-    }
-    val palette = if (chromatic.size >= 3) {
-      val accentNeutral = neutral?.takeIf {
-        it.fieldChroma() < 0.08f || it.luminance() < 0.04f
-      }
-      chromatic.take(if (accentNeutral == null) 8 else 7) + listOfNotNull(accentNeutral)
-    } else {
-      distinct
-    }
-    palette.take(8).ifEmpty { listOf(vibrant, muted, accent) }
+    phoneLavaField(colors, neutral, vibrant, muted, accent)
   }
   val budget = maxOf(renderWidth, renderHeight)
   BoxWithConstraints(Modifier.fillMaxSize()) {

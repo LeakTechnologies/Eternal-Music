@@ -287,8 +287,8 @@ concrete core themes and the imported palettes switchable alongside them. An
 absent preference keeps the established dark appearance, and the choice is
 stored on the phone and restored at launch. Every resolved palette runs through
 `AccessibleTheme`: palette surfaces keep their identity while ink, accent,
-status, caution, selection and tooltip roles are fitted to WCAG AA on their
-paired surfaces. The handcrafted Material schemes (Eternal Light/Dark and the
+status, caution, selection, tooltip and LCD wordmark roles are fitted to WCAG
+AA on their paired surfaces. The handcrafted Material schemes (Eternal Light/Dark and the
 named core schemes) go through the same `ColorScheme` contrast pass; Android TV
 shares the corrected palette. The complete Material surface-container set is
 part of each palette so dialogs and chips do not fall back to the baseline
@@ -302,10 +302,10 @@ centres and wide independent drift paths as the TV field. The mobile renderer
 builds a higher-resolution normalized Gaussian mesh each frame and filters it
 up, so it remains a normal Compose layer rather than a separate GL surface and
 still moves and clips with the draggable player. Both player surfaces now use a
-dark artwork-derived surface as the lava base and compute a surface-coloured
-scrim with `playerLavaScrimAlpha`: it mirrors the TV shader's subdued tones and
-solves for the smallest overlay that keeps every field tone at >= 4.5:1 against
-the player ink. The same contrast family guards `playerInk` (7:1),
+dark artwork-derived surface as the lava base. The renderer and scrim solver
+share `phoneLavaField`, so the scrim is solved with `phoneLavaScrimAlpha` from
+the exact filtered field the TV shader renders, then applies the smallest
+surface overlay that keeps every field tone at >= 4.5:1 against the player ink. The same contrast family guards `playerInk` (7:1),
 `playerSecondaryInk` (4.5:1), `readableAccent` and `controlInk` (4.5:1) in
 `PlayerContrastTest`. Phone players, context sheets and primary controls use
 48 dp targets and let text-bearing search/button surfaces grow with the system

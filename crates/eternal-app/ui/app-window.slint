@@ -2004,8 +2004,8 @@ export component AppWindow inherits Window {
     Rectangle {
         x: root.width - self.width - Tokens.padding;
         y: Tokens.toolbar-height + (root.menu-bar-visible ? Tokens.menu-bar-height : 0px) + (Tokens.navigation-height - self.height) / 2;
-        width: 112px;
-        height: 22px;
+        width: 112px + 44px * (Math.max(1.0, Tokens.text-scale) - 1.0);
+        height: 28px + 8px * (Math.max(1.0, Tokens.text-scale) - 1.0);
         border-radius: 4px;
         border-width: 1px;
         border-color: Tokens.divider;

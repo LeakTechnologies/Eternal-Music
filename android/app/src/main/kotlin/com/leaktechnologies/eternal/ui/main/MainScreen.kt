@@ -3068,11 +3068,19 @@ internal fun MiniPlayer(
     readableAccent(miniSurface.blend(Color.White, 0.88f), miniSurface, minimum = 6f)
   }
   val miniAccent = remember(accent, miniSurface) { readableAccent(accent, miniSurface, minimum = 5f) }
-  val miniLavaTones = remember(palette, vibrant, muted, accent) {
-    palette?.colors.orEmpty().take(8) + listOf(vibrant, muted, accent)
-  }
-  val miniScrim = remember(miniLavaTones, miniSurface, miniInk) {
-    maxOf(0.12f, playerLavaScrimAlpha(miniLavaTones, miniSurface, miniInk))
+  val miniScrim = remember(palette, vibrant, muted, accent, miniSurface, miniInk) {
+    maxOf(
+      0.12f,
+      phoneLavaScrimAlpha(
+        palette?.colors.orEmpty().take(8),
+        palette?.neutral,
+        vibrant,
+        muted,
+        accent,
+        miniSurface,
+        miniInk,
+      ),
+    )
   }
   val horizontalSwipe = rememberHorizontalNavigationSwipe(
     onPrevious = onSwipePrevious,
@@ -4035,11 +4043,19 @@ internal fun FullPlayer(
   )
   val vibrant = remember(artVibrant, surface) { playerBackdrop(artVibrant, surface) }
   val muted = remember(artMuted, surface) { playerBackdrop(artMuted, surface) }
-  val lavaTones = remember(palette, vibrant, muted, accent) {
-    palette?.colors.orEmpty().take(8) + listOf(vibrant, muted, accent)
-  }
-  val lavaScrim = remember(lavaTones, surface, ink) {
-    maxOf(0.12f, playerLavaScrimAlpha(lavaTones, surface, ink))
+  val lavaScrim = remember(palette, vibrant, muted, accent, surface, ink) {
+    maxOf(
+      0.12f,
+      phoneLavaScrimAlpha(
+        palette?.colors.orEmpty().take(8),
+        palette?.neutral,
+        vibrant,
+        muted,
+        accent,
+        surface,
+        ink,
+      ),
+    )
   }
   var showQuality by rememberSaveable { mutableStateOf(false) }
   var showPanel by rememberSaveable { mutableStateOf(false) }

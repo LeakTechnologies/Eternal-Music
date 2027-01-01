@@ -89,6 +89,11 @@ another arrangement.
   gained hover surfaces; context-sheet and menu-panel rows now expose button
   roles, labels, enabled state and default actions. Hover, focus and reduced
   motion behaviour from the earlier pass is retained.
+- **Audit follow-up:** the idle LCD wordmark is now fitted against both LCD
+  gradient endpoints (40 catalogue pairs previously fell below 4.5:1), the
+  four core Slint palettes are guarded against drift from `catalog.json`, and
+  the main-window Connect status control now grows with the system text scale
+  instead of staying a fixed 22 px target.
 
 ## Audit findings and follow-up
 

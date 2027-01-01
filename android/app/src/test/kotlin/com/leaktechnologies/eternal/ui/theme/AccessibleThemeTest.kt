@@ -46,6 +46,8 @@ class AccessibleThemeTest {
     "accent_ink" to "accent",
     "selection_ink" to "selection",
     "status_ink" to "status",
+    "lcd_wordmark" to "lcd_top",
+    "lcd_wordmark" to "lcd_bottom",
     "caution_ink" to "caution_background",
     "caution_ink" to "caution_hover",
     "caution_ink" to "caution_pressed",
@@ -84,6 +86,58 @@ class AccessibleThemeTest {
     for (theme in ThemeCatalog.all) {
       for (role in surfaces) {
         assertEquals("${theme.id}: $role surface changed", theme.rawColor(role), theme.color(role))
+      }
+    }
+  }
+
+  @Test fun everySelectableThemeSchemeKeepsTextPairsReadable() {
+    for (theme in ThemeChoice.entries) {
+      val scheme = accessibleSchemeFor(theme)
+      val surfaces = listOf(
+        scheme.background,
+        scheme.surface,
+        scheme.surfaceVariant,
+        scheme.surfaceBright,
+        scheme.surfaceDim,
+        scheme.surfaceContainerLowest,
+        scheme.surfaceContainerLow,
+        scheme.surfaceContainer,
+        scheme.surfaceContainerHigh,
+        scheme.surfaceContainerHighest,
+      )
+      for (surface in surfaces) {
+        for ((name, ink) in listOf(
+          "onSurface" to scheme.onSurface,
+          "onBackground" to scheme.onBackground,
+          "onSurfaceVariant" to scheme.onSurfaceVariant,
+          "primary" to scheme.primary,
+          "secondary" to scheme.secondary,
+          "tertiary" to scheme.tertiary,
+          "error" to scheme.error,
+        )) {
+          val ratio = AccessibleTheme.contrastRatio(ink, surface)
+          assertTrue(
+            "${theme.id}: $name on surface is $ratio:1",
+            ratio >= AccessibleTheme.AA_NORMAL,
+          )
+        }
+      }
+      for ((pair, foreground, background) in listOf(
+        Triple("onPrimary", scheme.onPrimary, scheme.primary),
+        Triple("onPrimaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer),
+        Triple("onSecondary", scheme.onSecondary, scheme.secondary),
+        Triple("onSecondaryContainer", scheme.onSecondaryContainer, scheme.secondaryContainer),
+        Triple("onTertiary", scheme.onTertiary, scheme.tertiary),
+        Triple("onTertiaryContainer", scheme.onTertiaryContainer, scheme.tertiaryContainer),
+        Triple("onError", scheme.onError, scheme.error),
+        Triple("onErrorContainer", scheme.onErrorContainer, scheme.errorContainer),
+        Triple("inverseOnSurface", scheme.inverseOnSurface, scheme.inverseSurface),
+      )) {
+        val ratio = AccessibleTheme.contrastRatio(foreground, background)
+        assertTrue(
+          "${theme.id}: $pair is $ratio:1",
+          ratio >= AccessibleTheme.AA_NORMAL,
+        )
       }
     }
   }

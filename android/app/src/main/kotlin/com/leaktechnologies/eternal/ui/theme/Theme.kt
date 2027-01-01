@@ -333,6 +333,8 @@ private val accessibleSchemes: Map<String, ColorScheme> by lazy {
 private fun schemeFor(theme: ThemeChoice): ColorScheme =
   accessibleSchemes[theme.id] ?: AccessibleTheme.normalizeScheme(EternalDarkColors)
 
+internal fun accessibleSchemeFor(theme: ThemeChoice): ColorScheme = schemeFor(theme)
+
 /** Five representative swatches for the compact theme picker. */
 internal fun themePreviewColors(theme: ThemeChoice): List<Color> {
   val scheme = schemeFor(theme)

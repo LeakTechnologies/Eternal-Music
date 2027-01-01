@@ -58,6 +58,10 @@ internal object AccessibleTheme {
     val accent = fitForeground(color("accent"), accentBackgrounds, AA_HEADROOM)
     put("accent", accent)
     put("accent_ink", fitForeground(color("accent_ink"), listOf(accent), AA_HEADROOM))
+    put(
+      "lcd_wordmark",
+      fitForeground(color("lcd_wordmark"), listOf(color("lcd_top"), color("lcd_bottom")), AA_HEADROOM),
+    )
 
     val pairs = listOf(
       "selection_ink" to listOf("selection"),
