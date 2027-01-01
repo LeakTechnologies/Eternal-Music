@@ -14,6 +14,8 @@ into this tree.
   device.
 - Version/release changes: run `scripts/check-version-manifest.ps1` and update
   `versions/manifest.json` plus `docs/version-history.md` together.
+- UI/UX changes: follow [docs/ui-ux-workflow.md](docs/ui-ux-workflow.md) and keep
+  `docs/owner-decisions.md` binding.
 
 ## Privacy and security
 

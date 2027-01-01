@@ -2,9 +2,10 @@
 
 Reviewed 2026-12-30 using the Apple Design reference set (the Apple Human
 Interface Guidelines Markdown pages, checked 2026-12-22). Citations use the
-reference file and heading, for example `accessibility.md › Vision`. This is a
-sanitized engineering audit; screenshots and raw captures stay out of the
-public tree.
+reference file and heading, for example `accessibility.md › Vision`. Reference
+selection and the shared review workflow are recorded in
+[the UI/UX workflow](ui-ux-workflow.md). This is a sanitized engineering audit;
+screenshots and raw captures stay out of the public tree.
 
 ## Scope and method
 
