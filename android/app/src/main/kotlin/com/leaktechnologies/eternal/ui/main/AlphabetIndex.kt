@@ -15,72 +15,11 @@ internal data class SongSection(
 internal data class AlphabetRailKey(val key: String, val label: String)
 
 /**
- * The rail has to stay hit-friendly and legible inside the list viewport. A
- * mixed library can otherwise produce 30+ one-letter rows, which forces the
- * labels down to an unreadable size. Dense rails therefore keep every script
- * entry but fold consecutive Latin letters into ranges; the range key points
- * at its first section, so tapping still jumps to the right place.
+ * Every rail entry stays individual so a letter is always accountable for
+ * itself; dense libraries can scroll or show a smaller rail instead of folding
+ * letters into ranges.
  */
-private const val MaxRailKeys = 22
-
-internal fun buildRailKeys(keys: List<AlphabetRailKey>): List<AlphabetRailKey> {
-  if (keys.size <= MaxRailKeys) return keys
-
-  val scriptCollapsed = mutableListOf<AlphabetRailKey>()
-  var index = 0
-  while (index < keys.size) {
-    val prefix = when {
-      keys[index].key.startsWith("G:") -> "G:"
-      keys[index].key.startsWith("C:") -> "C:"
-      else -> null
-    }
-    if (prefix == null) {
-      scriptCollapsed += keys[index]
-      index++
-      continue
-    }
-    var end = index + 1
-    while (end < keys.size && keys[end].key.startsWith(prefix)) end++
-    val group = keys.subList(index, end)
-    scriptCollapsed += if (group.size == 1) {
-      group.single()
-    } else {
-      AlphabetRailKey(group.first().key, "${group.first().label}\u2013${group.last().label}")
-    }
-    index = end
-  }
-  if (scriptCollapsed.size <= MaxRailKeys) return scriptCollapsed
-
-  val latin = scriptCollapsed.filter { it.key.startsWith("L:") }
-  val otherCount = scriptCollapsed.size - latin.size
-  if (latin.size <= 1 || otherCount >= MaxRailKeys) return scriptCollapsed
-
-  val latinBudget = (MaxRailKeys - otherCount).coerceAtLeast(1)
-  val chunkSize = (latin.size + latinBudget - 1) / latinBudget
-  val latinGroups = latin.chunked(chunkSize).map { group ->
-    if (group.size == 1) {
-      group.single()
-    } else {
-      AlphabetRailKey(group.first().key, "${group.first().label}\u2013${group.last().label}")
-    }
-  }
-
-  val result = mutableListOf<AlphabetRailKey>()
-  var seenLatin = 0
-  var groupIndex = 0
-  for (key in scriptCollapsed) {
-    if (!key.key.startsWith("L:")) {
-      result += key
-      continue
-    }
-    if (seenLatin % chunkSize == 0) {
-      result += latinGroups[groupIndex]
-      groupIndex++
-    }
-    seenLatin++
-  }
-  return result
-}
+internal fun buildRailKeys(keys: List<AlphabetRailKey>): List<AlphabetRailKey> = keys
 
 /** One alphabetical section in any sorted library list or grid. */
 internal data class AlphabetSection<T>(
@@ -175,22 +114,9 @@ internal fun <T> buildAlphabetSections(
   label: (T) -> String,
 ): List<AlphabetSection<T>> {
   if (items.isEmpty()) return emptyList()
-  var grouped = LinkedHashMap<String, MutableList<T>>()
+  val grouped = LinkedHashMap<String, MutableList<T>>()
   items.forEach { item ->
     grouped.getOrPut(songSectionKey(label(item))) { mutableListOf() }.add(item)
-  }
-  if (grouped.size > 34) {
-    val merged = LinkedHashMap<String, MutableList<T>>()
-    for ((key, group) in grouped) {
-      val collapsed = when {
-        key.startsWith("L:") -> key
-        key.startsWith("G:") -> "GREEK"
-        key.startsWith("C:") -> "CYRILLIC"
-        else -> key
-      }
-      merged.getOrPut(collapsed) { mutableListOf() }.addAll(group)
-    }
-    grouped = merged
   }
   return grouped.map { (key, group) ->
     AlphabetSection(

@@ -63,12 +63,26 @@ class MobileUiGuardTest {
   @Test fun newReleaseBadgeHasNoCountdownCopy() {
     val main = mainSource("MainScreen.kt")
     assertTrue(main.contains("\"NEW RELEASE\""))
+    assertTrue(main.contains("SectionHeader(\"New releases\", onClick = onOpenNewReleases)"))
+    assertTrue(main.contains("SectionHeader(\"Popular albums\", onClick = onOpenPopularAlbums)"))
     assertFalse(main.contains("Highlighted for"))
     val tv = listOf(
       File("src/main/kotlin/com/leaktechnologies/eternal/tv/TvApp.kt"),
       File("android/app/src/main/kotlin/com/leaktechnologies/eternal/tv/TvApp.kt"),
     ).firstOrNull { it.isFile }?.readText() ?: error("TV source not found")
-    assertTrue(tv.contains("TvShelf(\"New release\")"))
+    assertTrue(tv.contains("title = \"New releases\""))
     assertFalse(tv.contains("highlighted for"))
+  }
+
+  @Test fun alphabetRailShowsTheActiveLetterOnScreenAndKeepsEveryLetter() {
+    val rail = mainSource("AlphabetRail.kt")
+    assertTrue(rail.contains("onActiveLetter"))
+    assertTrue(rail.contains("Modifier.align(Alignment.Center)"))
+    assertTrue(rail.contains("fontSize = letterSize"))
+    assertFalse(rail.contains("animateFloatAsState"))
+    assertFalse(rail.contains("graphicsLayer"))
+    val index = mainSource("AlphabetIndex.kt")
+    assertTrue(index.contains("internal fun buildRailKeys(keys: List<AlphabetRailKey>): List<AlphabetRailKey> = keys"))
+    assertFalse(index.contains("MaxRailKeys"))
   }
 }

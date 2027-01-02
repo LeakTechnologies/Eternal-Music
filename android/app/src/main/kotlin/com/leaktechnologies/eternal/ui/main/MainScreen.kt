@@ -2087,6 +2087,7 @@ internal sealed interface LibraryDetailDestination {
   data class Album(val key: AlbumKey) : LibraryDetailDestination
   data class Artist(val name: String) : LibraryDetailDestination
   data class Playlist(val playlist: CatalogPlaylist) : LibraryDetailDestination
+  data class Section(val kind: String, val title: String) : LibraryDetailDestination
 }
 
 private fun detailText(value: String): String =
@@ -2115,6 +2116,11 @@ internal fun encodeDetailDestination(destination: LibraryDetailDestination): Str
     if (destination.playlist.pinned) "1" else "0",
     detailText(destination.playlist.coverTrackId.orEmpty()),
     if (destination.playlist.localOnly) "1" else "0",
+  ).joinToString("|")
+  is LibraryDetailDestination.Section -> listOf(
+    "section",
+    detailText(destination.kind),
+    detailText(destination.title),
   ).joinToString("|")
 }
 
@@ -2151,6 +2157,12 @@ internal fun decodeDetailDestination(raw: String): LibraryDetailDestination? {
           localOnly = parts[7] == "1",
         ),
       )
+    }
+    "section" -> {
+      if (parts.size != 3) return null
+      val kind = detailTextOrEmpty(parts[1]) ?: return null
+      val title = detailTextOrEmpty(parts[2]) ?: return null
+      LibraryDetailDestination.Section(kind, title)
     }
     else -> null
   }
@@ -2293,7 +2305,8 @@ internal fun LibraryScreen(
       if (opened.id == downloadedPlaylist.id) downloadedPlaylist
       else state.catalog.playlists.firstOrNull { it.id == opened.id } ?: opened
     }
-  val detailVisible = albumDetail != null || artistDetail != null || playlistDetail != null
+  val sectionDetail = destinations.lastOrNull() as? LibraryDetailDestination.Section
+  val detailVisible = albumDetail != null || artistDetail != null || playlistDetail != null || sectionDetail != null
   LaunchedEffect(detailVisible) { onDetailOpenChange(detailVisible) }
   val focusManager = LocalFocusManager.current
   val keyboardController = LocalSoftwareKeyboardController.current
@@ -2648,10 +2661,12 @@ internal fun LibraryScreen(
       val detail = albumDetail
       val artist = artistDetail
       val playlist = playlistDetail
+      val section = sectionDetail
       val pageKey = when {
         playlist != null -> "${state.host}:playlist:${playlist.id}"
         detail != null -> "${state.host}:album:${detail.firstOrNull()?.let(::albumKey)?.stableId}"
         artist != null -> "${state.host}:artist:${catalogName(artist)}"
+        section != null -> "${state.host}:section:${section.kind}"
         else -> "${state.host}:root:${mode.name}"
       }
       val categorySwipe = if (mode in categories && destinations.isEmpty()) {
@@ -2712,6 +2727,59 @@ internal fun LibraryScreen(
           showAlbumYear = showAlbumYear,
           modifier = Modifier.weight(1f),
         )
+      } else if (section != null) {
+        val nowMs = remember(state.catalog.tracks, playHistory, recentTrackPlays) {
+          System.currentTimeMillis()
+        }
+        val sectionTracks = remember(
+          section, state.catalog.tracks, playHistory, recentTrackPlays,
+          artistPlayWindow, state.identity, nowMs,
+        ) {
+          val fresh = newReleaseHighlightAlbums(
+            state.catalog.tracks,
+            nowMs,
+            limit = Int.MAX_VALUE,
+          )
+          when (section.kind) {
+            "new-releases" -> fresh.flatten()
+            "popular-albums" -> popularAlbums(
+              tracks = state.catalog.tracks,
+              exclude = fresh,
+              limit = Int.MAX_VALUE,
+              playHistory = playHistory,
+              host = state.identity,
+              window = artistPlayWindow,
+              now = nowMs,
+              recentTrackPlays = recentTrackPlays,
+            ).flatten()
+            else -> emptyList()
+          }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth()) {
+          Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            IconButton(onClick = ::goBack) {
+              Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Text(
+              section.title,
+              style = MaterialTheme.typography.titleLarge,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.padding(start = 4.dp),
+            )
+          }
+          AlbumLibrary(
+            sectionTracks,
+            client, state.host, state.token,
+            onOpen = ::openAlbum,
+            modifier = Modifier.weight(1f),
+            onContext = { contextAlbum = it },
+            contextMenuOpen = contextAlbum != null,
+            ignoreLeadingArtistArticles = ignoreLeadingArtistArticles,
+          )
+        }
       } else if (artist != null) {
         val artistName = catalogArtists(state.catalog.tracks).firstOrNull { it.key == catalogName(artist) }?.name
           ?: artist.ifBlank { "Unknown artist" }
@@ -2751,6 +2819,12 @@ internal fun LibraryScreen(
               onOpenArtist = ::openArtist,
               onOpenAlbums = { onModeChange(RootMode.Albums) },
               onOpenArtists = { onModeChange(RootMode.Artists) },
+              onOpenNewReleases = {
+                destinations.add(LibraryDetailDestination.Section("new-releases", "New releases"))
+              },
+              onOpenPopularAlbums = {
+                destinations.add(LibraryDetailDestination.Section("popular-albums", "Popular albums"))
+              },
               onShuffleLibrary = {
                 val playable = if (state.connection != HostConnection.Offline) state.catalog.tracks
                   else state.catalog.tracks.filter { it.localUri != null }
@@ -6987,6 +7061,8 @@ private fun HomeView(
   onOpenArtist: (String) -> Unit,
   onOpenAlbums: () -> Unit,
   onOpenArtists: () -> Unit,
+  onOpenNewReleases: () -> Unit = {},
+  onOpenPopularAlbums: () -> Unit = {},
   onOpenPlaylist: (CatalogPlaylist) -> Unit = {},
   onShuffleLibrary: () -> Unit,
   onShuffleTracks: (List<CatalogTrack>) -> Unit,
@@ -7154,7 +7230,7 @@ private fun HomeView(
     if (newReleases.isNotEmpty()) {
       item {
         Column(Modifier.testTag("home-new-release")) {
-          SectionHeader("New release")
+          SectionHeader("New releases", onClick = onOpenNewReleases)
           LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(newReleases, key = { "new-release-${albumKey(it.first()).stableId}" }) { group ->
               val first = group.first()
@@ -7209,7 +7285,7 @@ private fun HomeView(
     if (popularAlbumRows.isNotEmpty()) {
       item {
         Column(Modifier.testTag("home-popular-albums")) {
-          SectionHeader("Popular albums")
+          SectionHeader("Popular albums", onClick = onOpenPopularAlbums)
           LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(popularAlbumRows, key = { "popular-${it.first().id}" }) { group ->
               val first = group.first()

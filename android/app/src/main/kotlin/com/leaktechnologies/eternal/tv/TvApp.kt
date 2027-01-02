@@ -1902,11 +1902,14 @@ private fun TvHomeScreen(
     playlists.sortedWith(compareByDescending<CatalogPlaylist> { playlistScore(it) }
       .thenBy { it.name }).take(12)
   }
-  val newReleaseAlbums = remember(albums, nowMs) {
+  val allNewReleaseAlbums = remember(albums, nowMs) {
     val byKey = albums.associateBy { it.key.stableId }
-    newReleaseHighlightAlbums(albums.flatMap { it.tracks }, nowMs)
+    newReleaseHighlightAlbums(albums.flatMap { it.tracks }, nowMs, limit = Int.MAX_VALUE)
       .mapNotNull { group -> group.firstOrNull()?.let { byKey[albumKey(it).stableId] } }
       .distinctBy { it.key.stableId }
+  }
+  val newReleaseAlbums = remember(allNewReleaseAlbums) {
+    allNewReleaseAlbums.take(com.leaktechnologies.eternal.ui.main.HOME_NEW_RELEASE_LIMIT)
   }
   val firstShelf = when {
     newReleaseAlbums.isNotEmpty() -> "newrelease"
@@ -1953,7 +1956,18 @@ private fun TvHomeScreen(
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     if (newReleaseAlbums.isNotEmpty()) item {
-      TvShelf("New release") {
+      TvShelf(
+        title = "New releases",
+        onMore = {
+          onExpandShelf(
+            TvDetail.RankedShelf(
+              kind = TvRankedShelfKind.NewReleases,
+              title = "New releases",
+              albums = allNewReleaseAlbums,
+            )
+          )
+        },
+      ) {
         TvAlbumShelf(
           newReleaseAlbums,
           client, host, token,
@@ -1976,17 +1990,15 @@ private fun TvHomeScreen(
     if (topTracks.isNotEmpty()) item {
       TvShelf(
         title = songShelfTitle,
-        onMore = if (rankedTracks.size > TV_HOME_SHELF_LIMIT) {
-          {
-            onExpandShelf(
-              TvDetail.RankedShelf(
-                kind = TvRankedShelfKind.PopularSongs,
-                title = songShelfTitle,
-                tracks = rankedTracks,
-              )
+        onMore = {
+          onExpandShelf(
+            TvDetail.RankedShelf(
+              kind = TvRankedShelfKind.PopularSongs,
+              title = songShelfTitle,
+              tracks = rankedTracks,
             )
-          }
-        } else null,
+          )
+        },
       ) {
         TvTrackShelf(topTracks, client, host, token,
           if (firstShelf == "songs") firstFocus else null,
@@ -1998,17 +2010,15 @@ private fun TvHomeScreen(
     if (topArtists.isNotEmpty()) item {
       TvShelf(
         title = artistShelfTitle,
-        onMore = if (rankedArtists.size > TV_HOME_SHELF_LIMIT) {
-          {
-            onExpandShelf(
-              TvDetail.RankedShelf(
-                kind = TvRankedShelfKind.PopularArtists,
-                title = artistShelfTitle,
-                artists = rankedArtists,
-              )
+        onMore = {
+          onExpandShelf(
+            TvDetail.RankedShelf(
+              kind = TvRankedShelfKind.PopularArtists,
+              title = artistShelfTitle,
+              artists = rankedArtists,
             )
-          }
-        } else null,
+          )
+        },
       ) {
         TvArtistShelf(topArtists, client, host, token,
           if (firstShelf == "artists") firstFocus else null, onOpenArtist,
@@ -2019,17 +2029,15 @@ private fun TvHomeScreen(
     if (topAlbums.isNotEmpty()) item {
       TvShelf(
         title = albumShelfTitle,
-        onMore = if (rankedAlbums.size > TV_HOME_SHELF_LIMIT) {
-          {
-            onExpandShelf(
-              TvDetail.RankedShelf(
-                kind = TvRankedShelfKind.PopularAlbums,
-                title = albumShelfTitle,
-                albums = rankedAlbums,
-              )
+        onMore = {
+          onExpandShelf(
+            TvDetail.RankedShelf(
+              kind = TvRankedShelfKind.PopularAlbums,
+              title = albumShelfTitle,
+              albums = rankedAlbums,
             )
-          }
-        } else null,
+          )
+        },
       ) {
         TvAlbumShelf(topAlbums, client, host, token,
           if (firstShelf == "albums") firstFocus else null, onOpenAlbum,
@@ -2064,7 +2072,16 @@ private fun TvShelf(
 ) {
   Column {
     Row(
-      Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 1.dp),
+      Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 24.dp, vertical = 1.dp)
+        .then(
+          if (onMore != null) {
+            Modifier.tvFocusRing(RoundedCornerShape(8.dp)).clickable(onClick = onMore)
+          } else {
+            Modifier
+          },
+        ),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -2074,19 +2091,13 @@ private fun TvShelf(
         modifier = Modifier.weight(1f),
       )
       if (onMore != null) {
-        Box(
-          Modifier
-            .tvFocusRing(RoundedCornerShape(8.dp))
-            .clickable(onClick = onMore)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        ) {
-          Text(
-            "More",
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-        }
+        Text(
+          "More",
+          color = MaterialTheme.colorScheme.primary,
+          fontSize = 13.sp,
+          fontWeight = FontWeight.SemiBold,
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
       }
     }
     content()
@@ -2442,6 +2453,15 @@ private fun TvRankedShelfDetail(
           onHide = onHideArtist,
         )
         TvRankedShelfKind.PopularAlbums -> TvAlbumGrid(
+          albums = detail.albums,
+          client = client,
+          host = host,
+          token = token,
+          firstFocus = firstFocus,
+          onOpen = onOpenAlbum,
+          onPlay = onPlay,
+        )
+        TvRankedShelfKind.NewReleases -> TvAlbumGrid(
           albums = detail.albums,
           client = client,
           host = host,

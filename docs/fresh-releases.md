@@ -46,3 +46,10 @@ albums; those albums are excluded from the Popular albums row.
 
 Album-level `NEW RELEASE` and `RECENTLY ADDED` tags stack one per line so a
 longer tag never wraps inside its badge or shares a cramped header line.
+
+Home section headings are actionable: New releases and Popular albums open
+full album sections on phone, TV shelves open ranked detail grids from their
+headings, and Artists/Albums keep their existing library destinations. The
+alphabet rail keeps every letter individual and shows the active letter in a
+large centered overlay while the rail is held instead of magnifying a bubble
+around the finger.

@@ -9,6 +9,8 @@ class LibraryDetailNavigationTest {
     val destinations = listOf(
       LibraryDetailDestination.Album(AlbumKey("lisa", "lisa", "")),
       LibraryDetailDestination.Artist("LISA"),
+      LibraryDetailDestination.Section("new-releases", "New releases"),
+      LibraryDetailDestination.Section("popular-albums", "Popular albums"),
       LibraryDetailDestination.Playlist(
         CatalogPlaylist(
           id = "playlist-1",

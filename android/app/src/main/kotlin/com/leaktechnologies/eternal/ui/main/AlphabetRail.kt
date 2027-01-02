@@ -2,7 +2,6 @@ package com.leaktechnologies.eternal.ui.main
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,8 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,15 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.padding
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-
-private const val InfluenceRadiusDp = 68
-private const val MaxScale = 2.3f
-private const val InwardShiftDp = 20
 
 /**
  * Shared show/fade and hold behaviour for the alphabetical rail. Songs,
@@ -75,6 +65,7 @@ internal fun AlphabetRailHost(
 ) {
   var visible by remember { mutableStateOf(false) }
   var held by remember { mutableStateOf(false) }
+  var activeLetter by remember { mutableStateOf<String?>(null) }
   var tick by remember { mutableIntStateOf(0) }
   val railKeys = remember(keys) { buildRailKeys(keys) }
   LaunchedEffect(scrolling) {
@@ -128,6 +119,7 @@ internal fun AlphabetRailHost(
         AlphabetRail(
           keys = railKeys,
           onSelect = onSelect,
+          onActiveLetter = { activeLetter = it },
           onInteractionStart = {
             held = true
             visible = true
@@ -135,8 +127,37 @@ internal fun AlphabetRailHost(
           },
           onInteractionEnd = {
             held = false
+            activeLetter = null
             tick++
           },
+        )
+      }
+    }
+    AnimatedVisibility(
+      visible = activeLetter != null,
+      enter = fadeIn(tween(80)),
+      exit = fadeOut(tween(120)),
+      modifier = Modifier.align(Alignment.Center),
+    ) {
+      val letter = activeLetter ?: ""
+      val letterSize = if (letter.length <= 2) 96.sp else 64.sp
+      Box(
+        Modifier
+          .clip(RoundedCornerShape(24.dp))
+          .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
+          .padding(horizontal = 32.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = letter,
+          color = MaterialTheme.colorScheme.onSurface,
+          style = MaterialTheme.typography.displayLarge.copy(
+            fontSize = letterSize,
+            lineHeight = letterSize,
+            fontWeight = FontWeight.Bold,
+          ),
+          maxLines = 1,
+          softWrap = false,
         )
       }
     }
@@ -144,14 +165,15 @@ internal fun AlphabetRailHost(
 }
 
 /**
- * A touch index with a cosine "wave" around the finger. Hit testing uses the
- * resting letter centres; magnification is visual only, so a scrub never
- * changes the target geometry under the finger.
+ * A touch index with every letter individually addressable. The active letter
+ * is shown as a large on-screen overlay by the host rather than by magnifying
+ * a local bubble around the finger.
  */
 @Composable
 internal fun AlphabetRail(
   keys: List<AlphabetRailKey>,
   onSelect: (String) -> Unit,
+  onActiveLetter: (String?) -> Unit,
   onInteractionStart: () -> Unit,
   onInteractionEnd: () -> Unit,
   modifier: Modifier = Modifier,
@@ -159,10 +181,7 @@ internal fun AlphabetRail(
   if (keys.isEmpty()) return
   val haptic = LocalHapticFeedback.current
   val density = LocalDensity.current
-  val radiusPx = with(density) { InfluenceRadiusDp.dp.toPx() }
-  val shiftPx = with(density) { InwardShiftDp.dp.toPx() }
   var active by remember(keys) { mutableIntStateOf(-1) }
-  var touchY by remember(keys) { mutableStateOf<Float?>(null) }
 
   BoxWithConstraints(
     modifier
@@ -172,8 +191,8 @@ internal fun AlphabetRail(
     val rowHeight = maxHeight / keys.size
     val rowHeightPx = with(density) { rowHeight.toPx() }
     val fontSize = when {
-      rowHeight < 13.dp -> 9.sp
-      rowHeight < 17.dp -> 10.sp
+      rowHeight < 13.dp -> 8.sp
+      rowHeight < 17.dp -> 9.sp
       rowHeight < 22.dp -> 11.sp
       else -> 14.sp
     }
@@ -188,10 +207,10 @@ internal fun AlphabetRail(
             onInteractionStart()
 
             fun choose(y: Float) {
-              touchY = y
               val index = (y / rowHeightPx).toInt().coerceIn(0, keys.lastIndex)
               if (index != active) {
                 active = index
+                onActiveLetter(keys[index].label)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onSelect(keys[index].key)
               }
@@ -207,30 +226,13 @@ internal fun AlphabetRail(
             }
 
             active = -1
-            touchY = null
+            onActiveLetter(null)
             onInteractionEnd()
           }
         },
     ) {
       Column(Modifier.fillMaxSize()) {
         keys.forEachIndexed { index, key ->
-          val influenceTarget = if (active >= 0) {
-            val touch = touchY ?: 0f
-            val center = (index + 0.5f) * rowHeightPx
-            val distance = abs(touch - center)
-            if (distance < radiusPx) {
-              cos((distance / radiusPx) * (PI / 2)).toFloat()
-            } else {
-              0f
-            }
-          } else {
-            0f
-          }
-          val influence by animateFloatAsState(
-            targetValue = influenceTarget,
-            animationSpec = tween(durationMillis = if (active >= 0) 70 else 200),
-            label = "rail-${key.key}",
-          )
           Box(
             Modifier.fillMaxWidth().height(rowHeight),
             contentAlignment = Alignment.Center,
@@ -245,23 +247,7 @@ internal fun AlphabetRail(
               softWrap = false,
               overflow = TextOverflow.Visible,
               fontWeight = if (active == index) FontWeight.Bold else FontWeight.Normal,
-              modifier = Modifier
-                .then(
-                  if (influence > 0f) {
-                    Modifier.graphicsLayer {
-                      val scale = 1f + (MaxScale - 1f) * influence
-                      scaleX = scale
-                      scaleY = scale
-                      translationX = -shiftPx * influence
-                      transformOrigin = TransformOrigin(1f, 0.5f)
-                      clip = false
-                    }
-                  } else {
-                    Modifier
-                  },
-                )
-                .zIndex(if (active == index) 1f else 0f)
-                .semantics { contentDescription = "Jump to ${key.label}" },
+              modifier = Modifier.semantics { contentDescription = "Jump to ${key.label}" },
             )
           }
         }

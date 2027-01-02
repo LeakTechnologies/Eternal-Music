@@ -156,7 +156,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal enum class TvRankedShelfKind { PopularSongs, PopularArtists, PopularAlbums }
+internal enum class TvRankedShelfKind { PopularSongs, PopularArtists, PopularAlbums, NewReleases }
 
 internal sealed interface TvDetail {
   data class Album(val album: CatalogAlbum) : TvDetail

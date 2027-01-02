@@ -48,10 +48,10 @@ class AlphabetIndexTest {
   }
 
   @Test
-  fun denseRailsFoldLatinLettersIntoRanges() {
+  fun denseRailsKeepEveryLetterAndNeverGroupLabels() {
     val keys = ('A'..'Z').map { AlphabetRailKey("L:$it", "$it") } +
       listOf(
-        AlphabetRailKey("CYRILLIC", "\u0410\u2013\u042f"),
+        AlphabetRailKey("C:\u0410", "\u0410"),
         AlphabetRailKey("KANA", "\u3042"),
         AlphabetRailKey("HAN", "\u6f22"),
         AlphabetRailKey("HANGUL", "\ud55c"),
@@ -60,30 +60,23 @@ class AlphabetIndexTest {
 
     val rail = buildRailKeys(keys)
 
-    assertTrue("rail must stay legible, was ${rail.size}", rail.size <= 22)
-    assertEquals("L:A", rail.first().key)
-    assertEquals("A\u2013B", rail.first().label)
-    assertEquals("L:Y", rail[rail.size - 6].key)
-    assertEquals("Y\u2013Z", rail[rail.size - 6].label)
-    assertEquals(
-      listOf("CYRILLIC", "KANA", "HAN", "HANGUL", "#"),
-      rail.takeLast(5).map { it.key },
-    )
+    assertEquals(keys, rail)
+    assertTrue(rail.none { it.label.contains('\u2013') })
   }
 
   @Test
-  fun denseRailsCollapseGreekAndCyrillicLetters() {
+  fun denseRailsKeepGreekAndCyrillicLettersIndividual() {
     val greek = listOf("G:\u0391", "G:\u0392", "G:\u0393").map { AlphabetRailKey(it, it.substring(2)) }
     val cyrillic = listOf("C:\u0410", "C:\u0411").map { AlphabetRailKey(it, it.substring(2)) }
     val keys = ('A'..'Z').map { AlphabetRailKey("L:$it", "$it") } + greek + cyrillic
 
     val rail = buildRailKeys(keys)
 
+    assertEquals(keys, rail)
     assertEquals("G:\u0391", rail.first { it.key.startsWith("G:") }.key)
-    assertEquals("\u0391\u2013\u0393", rail.first { it.key.startsWith("G:") }.label)
+    assertEquals("\u0391", rail.first { it.key.startsWith("G:") }.label)
     assertEquals("C:\u0410", rail.first { it.key.startsWith("C:") }.key)
-    assertEquals("\u0410\u2013\u0411", rail.first { it.key.startsWith("C:") }.label)
-    assertTrue(rail.size <= 22)
+    assertEquals("\u0410", rail.first { it.key.startsWith("C:") }.label)
   }
 
   @Test
