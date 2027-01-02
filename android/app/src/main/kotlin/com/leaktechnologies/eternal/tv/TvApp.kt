@@ -135,10 +135,7 @@ import com.leaktechnologies.eternal.ui.main.HostConnection
 import com.leaktechnologies.eternal.ui.main.MainScreenViewModel
 import com.leaktechnologies.eternal.ui.main.MixContinuationEffect
 import com.leaktechnologies.eternal.ui.main.orderedPlaylists
-import com.leaktechnologies.eternal.ui.main.albumIsNewRelease
-import com.leaktechnologies.eternal.ui.main.highlightDaysLeft
-import com.leaktechnologies.eternal.ui.main.isNewAddition
-import com.leaktechnologies.eternal.ui.main.newestDateAdded
+import com.leaktechnologies.eternal.ui.main.newReleaseHighlightAlbums
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -1905,17 +1902,14 @@ private fun TvHomeScreen(
     playlists.sortedWith(compareByDescending<CatalogPlaylist> { playlistScore(it) }
       .thenBy { it.name }).take(12)
   }
-  val newReleaseAlbum = remember(albums, nowMs) {
-    albums.filter {
-      albumIsNewRelease(it.tracks, nowMs) &&
-        isNewAddition(newestDateAdded(it.tracks), nowMs)
-    }.maxByOrNull { newestDateAdded(it.tracks) ?: "" }
+  val newReleaseAlbums = remember(albums, nowMs) {
+    val byKey = albums.associateBy { it.key.stableId }
+    newReleaseHighlightAlbums(albums.flatMap { it.tracks }, nowMs)
+      .mapNotNull { group -> group.firstOrNull()?.let { byKey[albumKey(it).stableId] } }
+      .distinctBy { it.key.stableId }
   }
-  val newReleaseDaysLeft = newReleaseAlbum?.let {
-    highlightDaysLeft(newestDateAdded(it.tracks), nowMs) ?: 1L
-  } ?: 1L
   val firstShelf = when {
-    newReleaseAlbum != null -> "newrelease"
+    newReleaseAlbums.isNotEmpty() -> "newrelease"
     recentShelf.isNotEmpty() -> "recent"
     topTracks.isNotEmpty() -> "songs"
     topArtists.isNotEmpty() -> "artists"
@@ -1935,9 +1929,9 @@ private fun TvHomeScreen(
   val listState = rememberLazyListState()
   val scope = rememberCoroutineScope()
   var focusedShelf by remember { mutableStateOf<String?>(null) }
-  val shelfOrder = remember(newReleaseAlbum != null, recentShelf.isNotEmpty(), topTracks.isNotEmpty(), topArtists.isNotEmpty(), topAlbums.isNotEmpty(), topPlaylists.isNotEmpty()) {
+  val shelfOrder = remember(newReleaseAlbums.isNotEmpty(), recentShelf.isNotEmpty(), topTracks.isNotEmpty(), topArtists.isNotEmpty(), topAlbums.isNotEmpty(), topPlaylists.isNotEmpty()) {
     buildList {
-      if (newReleaseAlbum != null) add("newrelease")
+      if (newReleaseAlbums.isNotEmpty()) add("newrelease")
       if (recentShelf.isNotEmpty()) add("recent")
       if (topTracks.isNotEmpty()) add("songs")
       if (topArtists.isNotEmpty()) add("artists")
@@ -1958,13 +1952,10 @@ private fun TvHomeScreen(
     contentPadding = PaddingValues(vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    if (newReleaseAlbum != null) item {
-      TvShelf(
-        "New release \u00b7 highlighted for $newReleaseDaysLeft more " +
-          if (newReleaseDaysLeft == 1L) "day" else "days",
-      ) {
+    if (newReleaseAlbums.isNotEmpty()) item {
+      TvShelf("New release") {
         TvAlbumShelf(
-          listOf(newReleaseAlbum),
+          newReleaseAlbums,
           client, host, token,
           if (firstShelf == "newrelease") firstFocus else null,
           onOpen = onOpenAlbum,

@@ -59,4 +59,16 @@ class MobileUiGuardTest {
     assertFalse(browse.contains("modifier = modifier.fillMaxWidth().height(height)"))
     assertTrue(browse.contains("height: androidx.compose.ui.unit.Dp = 48.dp"))
   }
+
+  @Test fun newReleaseBadgeHasNoCountdownCopy() {
+    val main = mainSource("MainScreen.kt")
+    assertTrue(main.contains("\"NEW RELEASE\""))
+    assertFalse(main.contains("Highlighted for"))
+    val tv = listOf(
+      File("src/main/kotlin/com/leaktechnologies/eternal/tv/TvApp.kt"),
+      File("android/app/src/main/kotlin/com/leaktechnologies/eternal/tv/TvApp.kt"),
+    ).firstOrNull { it.isFile }?.readText() ?: error("TV source not found")
+    assertTrue(tv.contains("TvShelf(\"New release\")"))
+    assertFalse(tv.contains("highlighted for"))
+  }
 }

@@ -36,3 +36,8 @@ No manual tag or playlist edit is required. Reopening the library, refreshing
 smart playlists or crossing a day/month boundary recalculates membership from
 the metadata and local clock. The built-in Fresh Releases playlist refreshes
 its rolling criteria on library load and after library changes.
+
+Home and TV show the section as a simple `NEW RELEASE` / `New release` label;
+the interface does not display a countdown of remaining highlight days. The
+section is a horizontal swipe row of up to six new-release albums, newest
+addition first; those albums are excluded from the Popular albums row.

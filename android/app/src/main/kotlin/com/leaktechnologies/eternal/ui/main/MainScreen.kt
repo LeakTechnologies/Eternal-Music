@@ -7078,13 +7078,13 @@ private fun HomeView(
   }
 
   val nowMs = remember(tracks, playHistory, recentTrackPlays) { System.currentTimeMillis() }
-  val newRelease = remember(tracks, nowMs) { newReleaseHighlightAlbum(tracks, nowMs) }
+  val newReleases = remember(tracks, nowMs) { newReleaseHighlightAlbums(tracks, nowMs) }
   val popularAlbumRows = remember(
-    tracks, newRelease, playHistory, recentTrackPlays, artistPlayWindow, state.identity, nowMs,
+    tracks, newReleases, playHistory, recentTrackPlays, artistPlayWindow, state.identity, nowMs,
   ) {
     popularAlbums(
       tracks = tracks,
-      exclude = newRelease,
+      exclude = newReleases,
       playHistory = playHistory,
       host = state.identity,
       window = artistPlayWindow,
@@ -7151,50 +7151,52 @@ private fun HomeView(
       }
     }
 
-    if (newRelease != null) {
-      val first = newRelease.first()
-      val daysLeft = highlightDaysLeft(newestDateAdded(newRelease), nowMs) ?: 1L
+    if (newReleases.isNotEmpty()) {
       item {
         Column(Modifier.testTag("home-new-release")) {
           SectionHeader("New release")
-          Row(
-            Modifier.fillMaxWidth().combinedClickable(
-              onClick = { onOpenAlbum(newRelease) },
-              onLongClick = { contextAlbum = newRelease },
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            ArtworkSurface(
-              client = client,
-              host = state.host,
-              token = state.token,
-              trackId = first.id,
-              size = 76.dp,
-              shape = RoundedCornerShape(10.dp),
-              localUri = first.localUri,
-              fallbackTrackId = albumArtworkFallbackId(first, state.catalog.tracks),
-            )
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-              Text(
-                "NEW RELEASE \u00b7 Highlighted for $daysLeft more " +
-                  if (daysLeft == 1L) "day" else "days",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium,
-              )
-              Text(
-                first.album.ifBlank { "Unknown album" },
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              Text(
-                displayAlbumArtist(first).ifBlank { "Unknown artist" },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(newReleases, key = { "new-release-${albumKey(it.first()).stableId}" }) { group ->
+              val first = group.first()
+              Column(
+                modifier = Modifier.width(132.dp).combinedClickable(
+                  onClick = { onOpenAlbum(group) },
+                  onLongClick = { contextAlbum = group },
+                ),
+              ) {
+                ArtworkSurface(
+                  client = client,
+                  host = state.host,
+                  token = state.token,
+                  trackId = first.id,
+                  size = 132.dp,
+                  shape = RoundedCornerShape(12.dp),
+                  localUri = first.localUri,
+                  fallbackTrackId = albumArtworkFallbackId(first, state.catalog.tracks),
+                )
+                Text(
+                  "NEW RELEASE",
+                  color = MaterialTheme.colorScheme.primary,
+                  style = MaterialTheme.typography.labelSmall,
+                  maxLines = 1,
+                  modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                  first.album.ifBlank { "Unknown album" },
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  color = MaterialTheme.colorScheme.onSurface,
+                  style = MaterialTheme.typography.titleSmall,
+                  modifier = Modifier.padding(top = 2.dp),
+                )
+                Text(
+                  displayAlbumArtist(first).ifBlank { "Unknown artist" },
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  style = MaterialTheme.typography.bodySmall,
+                )
+              }
             }
           }
         }

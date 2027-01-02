@@ -108,9 +108,34 @@ class FreshnessTest {
     val highlight = newReleaseHighlightAlbum(listOf(fresh, popular), now)
     assertNotNull(highlight)
     assertEquals("PRESS PLAY", highlight!!.first().album)
-    val popularRows = popularAlbums(listOf(fresh, popular), highlight, 5)
+    val popularRows = popularAlbums(listOf(fresh, popular), listOf(highlight), 5)
     assertEquals(1, popularRows.size)
     assertEquals("Old Favourite", popularRows.single().first().album)
+  }
+
+  @Test
+  fun newReleaseHighlightsShowUpToSixNewestAlbumsAndExcludeThemFromPopular() {
+    val now = utc("2026-12-25T12:00:00Z")
+    val tracks = (1..8).map { index ->
+      CatalogTrack(
+        id = "new-$index",
+        title = "Track $index",
+        artist = "LISA",
+        album = "Release $index",
+        albumArtist = "LISA",
+        releaseDate = "2026-12-20",
+        dateAdded = "2026-12-${(11 + index).toString().padStart(2, '0')}T12:00:00Z",
+        playCount = 5,
+      )
+    }
+    val highlights = newReleaseHighlightAlbums(tracks, now)
+    assertEquals(6, highlights.size)
+    assertEquals(
+      (8 downTo 3).map { "Release $it" },
+      highlights.map { it.first().album },
+    )
+    val popular = popularAlbums(tracks, highlights)
+    assertEquals(listOf("Release 1", "Release 2"), popular.map { it.first().album })
   }
 
   @Test

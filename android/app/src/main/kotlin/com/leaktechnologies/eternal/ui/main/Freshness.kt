@@ -105,18 +105,36 @@ internal fun albumFreshnessBadges(
   if (isNewAddition(newestDateAdded(tracks), nowMs)) add("RECENTLY ADDED")
 }
 
-/** The single timed New Release highlight shown on Home; newest addition wins. */
-internal fun newReleaseHighlightAlbum(
+const val HOME_NEW_RELEASE_LIMIT = 6
+
+/** Timed New Release highlights shown on Home and TV; newest addition wins. */
+internal fun newReleaseHighlightAlbums(
   tracks: List<CatalogTrack>,
   nowMs: Long = System.currentTimeMillis(),
-): List<CatalogTrack>? =
-  catalogAlbums(tracks)
+  limit: Int = HOME_NEW_RELEASE_LIMIT,
+): List<List<CatalogTrack>> {
+  if (limit <= 0) return emptyList()
+  return catalogAlbums(tracks)
     .filter {
       albumIsNewRelease(it.tracks, nowMs) &&
         isNewAddition(newestDateAdded(it.tracks), nowMs)
     }
-    .maxByOrNull { parseTimeMs(newestDateAdded(it.tracks)) ?: Long.MIN_VALUE }
-    ?.tracks
+    .sortedWith(
+      compareByDescending<CatalogAlbum> {
+        parseTimeMs(newestDateAdded(it.tracks)) ?: Long.MIN_VALUE
+      }.thenByDescending { it.releaseDate ?: "" }
+        .thenBy { catalogSortKey(it.title) }
+        .thenBy { it.key.stableId },
+    )
+    .take(limit)
+    .map { it.tracks }
+}
+
+/** The first timed New Release highlight, for callers that need one album. */
+internal fun newReleaseHighlightAlbum(
+  tracks: List<CatalogTrack>,
+  nowMs: Long = System.currentTimeMillis(),
+): List<CatalogTrack>? = newReleaseHighlightAlbums(tracks, nowMs, limit = 1).firstOrNull()
 
 /** Per-track plays inside the selected Home window, merging host and local history. */
 internal fun recentTrackPlaysById(
@@ -153,7 +171,7 @@ internal fun recentTrackPlaysById(
 /** Albums with the strongest plays in the selected Home ranking window, excluding the highlighted release. */
 internal fun popularAlbums(
   tracks: List<CatalogTrack>,
-  exclude: List<CatalogTrack>? = null,
+  exclude: List<List<CatalogTrack>> = emptyList(),
   limit: Int = 6,
   playHistory: List<PlayEvent> = emptyList(),
   host: String = "",
@@ -161,7 +179,7 @@ internal fun popularAlbums(
   now: Long = System.currentTimeMillis(),
   recentTrackPlays: Map<String, Int> = emptyMap(),
 ): List<List<CatalogTrack>> {
-  val excluded = exclude?.firstOrNull()?.let(::albumKey)
+  val excluded = exclude.mapNotNull { it.firstOrNull() }.map(::albumKey).toSet()
   val byId = tracks.associateBy { it.id }
   val recent = HashMap<String, Int>()
   for ((id, plays) in recentTrackPlaysById(
@@ -180,7 +198,7 @@ internal fun popularAlbums(
     .filter { album ->
       val lifetime = album.tracks.sumOf { it.playCount ?: 0 }
       val recentPlays = recent[album.key.stableId] ?: 0
-      (lifetime > 0 || recentPlays > 0) && album.key != excluded
+      (lifetime > 0 || recentPlays > 0) && album.key !in excluded
     }
     .sortedWith(
       compareByDescending<CatalogAlbum> { album -> recent[album.key.stableId] ?: 0 }
