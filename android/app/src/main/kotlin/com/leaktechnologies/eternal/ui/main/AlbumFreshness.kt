@@ -1,7 +1,7 @@
 package com.leaktechnologies.eternal.ui.main
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +21,7 @@ internal fun AlbumFreshnessTags(
 ) {
   val badges = remember(tracks) { albumFreshnessBadges(tracks) }
   if (badges.isEmpty()) return
-  Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     badges.forEach { badge ->
       Surface(
         shape = RoundedCornerShape(4.dp),
@@ -31,6 +31,8 @@ internal fun AlbumFreshnessTags(
           badge,
           color = MaterialTheme.colorScheme.primary,
           style = MaterialTheme.typography.labelSmall,
+          maxLines = 1,
+          softWrap = false,
           modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
         )
       }

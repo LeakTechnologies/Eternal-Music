@@ -41,3 +41,6 @@ Home and TV show the section as a simple `NEW RELEASE` / `New release` label;
 the interface does not display a countdown of remaining highlight days. The
 section is a horizontal swipe row of up to six new-release albums, newest
 addition first; those albums are excluded from the Popular albums row.
+
+Album-level `NEW RELEASE` and `RECENTLY ADDED` tags stack one per line so a
+longer tag never wraps inside its badge or shares a cramped header line.
