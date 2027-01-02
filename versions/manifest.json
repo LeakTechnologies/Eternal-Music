@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "platforms": {
     "android": {
       "display": "Android phone and TV",
-      "version": "0.1.305",
-      "build": 306,
+      "version": "0.1.306",
+      "build": 307,
       "status": "current",
       "version_source": "android/app/build.gradle.kts",
       "notes": "Android phone and TV share one APK track (OD-046)."

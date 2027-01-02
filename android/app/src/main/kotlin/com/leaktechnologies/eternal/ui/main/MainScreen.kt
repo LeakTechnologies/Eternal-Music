@@ -7159,10 +7159,14 @@ private fun HomeView(
             items(newReleases, key = { "new-release-${albumKey(it.first()).stableId}" }) { group ->
               val first = group.first()
               Column(
-                modifier = Modifier.width(132.dp).combinedClickable(
-                  onClick = { onOpenAlbum(group) },
-                  onLongClick = { contextAlbum = group },
-                ),
+                modifier = Modifier.width(148.dp)
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                  .combinedClickable(
+                    onClick = { onOpenAlbum(group) },
+                    onLongClick = { contextAlbum = group },
+                  )
+                  .padding(8.dp),
               ) {
                 ArtworkSurface(
                   client = client,
@@ -7170,7 +7174,7 @@ private fun HomeView(
                   token = state.token,
                   trackId = first.id,
                   size = 132.dp,
-                  shape = RoundedCornerShape(12.dp),
+                  shape = RoundedCornerShape(10.dp),
                   localUri = first.localUri,
                   fallbackTrackId = albumArtworkFallbackId(first, state.catalog.tracks),
                 )
@@ -7179,7 +7183,7 @@ private fun HomeView(
                   color = MaterialTheme.colorScheme.primary,
                   style = MaterialTheme.typography.labelSmall,
                   maxLines = 1,
-                  modifier = Modifier.padding(top = 6.dp),
+                  modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
                   first.album.ifBlank { "Unknown album" },

@@ -107,7 +107,7 @@ internal fun albumFreshnessBadges(
 
 const val HOME_NEW_RELEASE_LIMIT = 6
 
-/** Timed New Release highlights shown on Home and TV; newest addition wins. */
+/** New Release highlights shown on Home and TV; newest release wins. */
 internal fun newReleaseHighlightAlbums(
   tracks: List<CatalogTrack>,
   nowMs: Long = System.currentTimeMillis(),
@@ -115,15 +115,16 @@ internal fun newReleaseHighlightAlbums(
 ): List<List<CatalogTrack>> {
   if (limit <= 0) return emptyList()
   return catalogAlbums(tracks)
-    .filter {
-      albumIsNewRelease(it.tracks, nowMs) &&
-        isNewAddition(newestDateAdded(it.tracks), nowMs)
-    }
+    .filter { albumIsNewRelease(it.tracks, nowMs) }
     .sortedWith(
-      compareByDescending<CatalogAlbum> {
+      compareByDescending<CatalogAlbum> { album ->
+        album.tracks
+          .mapNotNull { effectiveReleaseDate(it.releaseDate, it.year) }
+          .maxOrNull()
+          .orEmpty()
+      }.thenByDescending {
         parseTimeMs(newestDateAdded(it.tracks)) ?: Long.MIN_VALUE
-      }.thenByDescending { it.releaseDate ?: "" }
-        .thenBy { catalogSortKey(it.title) }
+      }.thenBy { catalogSortKey(it.title) }
         .thenBy { it.key.stableId },
     )
     .take(limit)

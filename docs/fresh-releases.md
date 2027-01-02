@@ -26,9 +26,10 @@ highlight and smart-playlist membership on desktop, phone and TV.
 ## Timed additions
 
 Separately from release freshness, a track remains `RECENTLY ADDED` for 14
-days from `date_added`. The Home/Fresh highlight requires both a currently
-fresh release and the short addition window; an album released months ago does
-not become a new release merely because it was imported today.
+days from `date_added`. The Home/TV New release row uses release freshness
+only, so multiple fresh releases remain visible regardless of when the album
+was imported; the larger Fresh Releases smart playlist covers the full
+three-month release window.
 
 ## Dynamic behaviour
 
@@ -39,8 +40,9 @@ its rolling criteria on library load and after library changes.
 
 Home and TV show the section as a simple `NEW RELEASE` / `New release` label;
 the interface does not display a countdown of remaining highlight days. The
-section is a horizontal swipe row of up to six new-release albums, newest
-addition first; those albums are excluded from the Popular albums row.
+section is a horizontal swipe strip of up to six new-release albums, newest
+release first, with a compact raised card treatment distinct from Popular
+albums; those albums are excluded from the Popular albums row.
 
 Album-level `NEW RELEASE` and `RECENTLY ADDED` tags stack one per line so a
 longer tag never wraps inside its badge or shares a cramped header line.

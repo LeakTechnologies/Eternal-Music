@@ -34,8 +34,8 @@ android {
     applicationId = "com.leaktechnologies.eternal"
     minSdk = 26
     targetSdk = 36
-    versionCode = 306
-    versionName = "0.1.305"
+    versionCode = 307
+    versionName = "0.1.306"
     buildConfigField("String", "UPDATE_MANIFEST_URL", buildConfigString(updateManifestUrl.get()))
     buildConfigField("String", "UPDATE_PUBLIC_KEY_HEX", buildConfigString(updatePublicKeyHex.get()))
   }

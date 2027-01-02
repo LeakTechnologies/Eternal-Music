@@ -114,6 +114,30 @@ class FreshnessTest {
   }
 
   @Test
+  fun newReleaseHighlightsIgnoreAdditionAgeAndOrderByReleaseDate() {
+    val now = utc("2027-01-02T12:00:00Z")
+    fun album(id: String, release: String, added: String) = CatalogTrack(
+      id = id,
+      title = "Track $id",
+      artist = "LISA",
+      album = "Album $id",
+      albumArtist = "LISA",
+      releaseDate = release,
+      dateAdded = added,
+    )
+    val tracks = listOf(
+      album("new", "2026-12-20", "2026-12-30T12:00:00Z"),
+      album("older", "2026-10-15", "2026-12-31T12:00:00Z"),
+      album("old-added", "2026-10-10", "2026-01-01T12:00:00Z"),
+    )
+    val highlights = newReleaseHighlightAlbums(tracks, now)
+    assertEquals(
+      listOf("Album new", "Album older", "Album old-added"),
+      highlights.map { it.first().album },
+    )
+  }
+
+  @Test
   fun newReleaseHighlightsShowUpToSixNewestAlbumsAndExcludeThemFromPopular() {
     val now = utc("2026-12-25T12:00:00Z")
     val tracks = (1..8).map { index ->
